@@ -68,6 +68,41 @@ After activating the configuration on Crow, use `networkctl status` to verify
 the wired interface has an address, and `ip route` and `ip -6 route` to verify
 the preferred routes.
 
+## Host resource protection and network recovery
+
+The entire `crow-ai` container has a 48 GiB soft memory limit, a 52 GiB hard
+RAM limit, and a 4 GiB swap limit. Reclaim and throttling start at the soft
+limit; the hard limits contain runaway workloads within the guest. The host's
+system slice supplies hierarchical memory protection for SSH, Tailscale,
+networkd, DNS, Wi-Fi authentication, logging, and the recovery service.
+These settings reduce host starvation; they cannot guarantee availability
+under every host workload or kernel failure.
+
+`crow-network-recover.timer` checks about once a minute, starting two minutes
+after boot. Its service reads networkd's structured interface state and requests
+`networkctl reconfigure` only for failed host Ethernet (`enp3s0`) or Wi-Fi
+(`wlp6s0`) interfaces that still have carrier. Healthy, configuring, disconnected,
+container, and Tailscale interfaces are untouched. It never restarts networkd,
+iwd, or the container. DHCP/RA completes asynchronously, and requests that fail
+or time out can be retried on the next timer pass. This specifically handles
+networkd giving up after repeated interface configuration failures; it does
+not attempt to diagnose Internet or DNS outages by restarting working links.
+
+Inspect recovery with `systemctl status crow-network-recover.timer` and
+`journalctl -u crow-network-recover.service`. Test the safety policy with
+`python3 scripts/test-crow-network-recover.py` or build
+`nix build .#checks.x86_64-linux.crow-resilience`.
+
+When applying remotely, review `switch-to-configuration dry-activate` before
+activation. Resource properties can be applied immediately with
+`systemctl set-property --runtime` without restarting their services; keep
+the values in `resilience.nix` authoritative for subsequent boots. Verify both
+`ssh cody@crow` and the independent recovery path before and after activation:
+
+```sh
+ssh -J cody-ai@crow-ai -o HostKeyAlias=crow cody@10.80.0.1
+```
+
 ## Wi-Fi and SOPS
 
 The `billy` WPA3/SAE iwd profile is SOPS-encrypted in `secrets.yaml`. Its

@@ -10,6 +10,7 @@ in
     ../../nixos-modules/dedupit.nix
     ./reset-root.nix
     ./wifi.nix
+    ./resilience.nix
     ./ai-container.nix
     ../../nixos-modules/codex-remote-control.nix
     ../../nixos-modules/opencode.nix
@@ -25,18 +26,6 @@ in
   ];
   networking.hostName = "crow";
 
-  # Keep host memory available when a workload in the AI container runs away.
-  systemd.services."container@crow-ai".serviceConfig = {
-    MemoryMax = "52G";
-    MemorySwapMax = "4G";
-  };
-
-  # Budget reclaim protection at the parent and the remote-access services.
-  systemd.slices.system.sliceConfig.MemoryLow = "256M";
-  systemd.services.tailscaled.serviceConfig.MemoryLow = "96M";
-  systemd.services.sshd.serviceConfig.MemoryLow = "96M";
-  systemd.services.systemd-networkd.serviceConfig.MemoryLow = "32M";
-  systemd.services.systemd-resolved.serviceConfig.MemoryLow = "32M";
   services.btrfs.autoBalance = {
     interval = "daily";
     onPressure = true;

@@ -268,6 +268,10 @@
               BTRFS_BALANCE_SCRIPT=${./scripts/btrfs-balance.py} python3 ${./scripts/test-btrfs-balance.py}
               touch "$out"
             '';
+            crow-resilience = pkgs.runCommand "test-crow-resilience" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+              CROW_NETWORK_RECOVER_SCRIPT=${./hosts/crow/network-recover.py} python3 ${./scripts/test-crow-network-recover.py}
+              touch "$out"
+            '';
             hardware-live-aliases = import ./modules/hardware-identities-test.nix { inherit pkgs; };
             codex-service = pkgs.runCommand "test-codex-service" { nativeBuildInputs = [ (pkgs.python3.withPackages (p: [ p.websockets ])) pkgs.bash ]; } ''
               CODEX_SERVICE_SCRIPT=${./nixos-modules/ai-container/codex-service.sh} CODEX_UPDATE_SCRIPT=${./nixos-modules/ai-container/codex-update.sh} python3 ${./scripts/test-codex-service.py}

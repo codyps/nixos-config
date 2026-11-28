@@ -38,6 +38,12 @@ assert c.systemd.services.crow-network-recover.serviceConfig.TimeoutStartSec == 
 assert c.systemd.services.crow-network-recover.serviceConfig.ProtectSystem == "strict";
 assert builtins.elem "timers.target" c.systemd.timers.crow-network-recover.wantedBy;
 assert c.systemd.timers.crow-network-recover.timerConfig.OnUnitInactiveSec == "1min";
+# Pareto uses its OpenAI-compatible streaming endpoint; reasoning stays disabled.
+assert c.virtualisation.oci-containers.containers.hindsight.environment.HINDSIGHT_API_LLM_PROVIDER == "openai";
+assert c.virtualisation.oci-containers.containers.hindsight.environment.HINDSIGHT_API_LLM_BASE_URL == "https://api.paretoinference.com/v1";
+assert c.virtualisation.oci-containers.containers.hindsight.environment.HINDSIGHT_API_LLM_MODEL == "deepseek/deepseek-v4.1-flash";
+assert c.virtualisation.oci-containers.containers.hindsight.environment.HINDSIGHT_API_LLM_REASONING_EFFORT == "none";
+assert !(c.virtualisation.oci-containers.containers.hindsight.environment ? HINDSIGHT_API_LLM_API_KEY);
 assert c.services.dedupit.enable;
 assert c.services.dedupit.device == "/dev/mapper/crow-root";
 assert c.systemd.services.dedupit.requires == [ "dev-mapper-crow\\x2droot.device" ];

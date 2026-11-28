@@ -14,6 +14,9 @@ target = Path(next(iter(importlib.util.find_spec('hindsight_api').submodule_sear
 sys.argv = ['reapply.py', 'apply', '--target', str(target)]
 runpy.run_path(str(ROOT / 'reapply.py'), run_name='__main__')
 print('[crow] verified DeepSeek delta-repair hotfix', flush=True)
+from pareto_stream import install
+install()
+print('[crow] verified Pareto streaming adapter', flush=True)
 sys.argv = ['hindsight-api']
 entry = next(iter(importlib.metadata.entry_points(group='console_scripts', name='hindsight-api')))
 raise SystemExit(entry.load()())

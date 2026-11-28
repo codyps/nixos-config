@@ -68,6 +68,26 @@ After activating the configuration on Crow, use `networkctl status` to verify
 the wired interface has an address, and `ip route` and `ip -6 route` to verify
 the preferred routes.
 
+## Hindsight inference
+
+Hindsight uses Pareto Inference's OpenAI-compatible endpoint at
+`https://api.paretoinference.com/v1` with model
+`deepseek/deepseek-v4.1-flash` and `reasoning_effort=none`. The provider key stays
+SOPS-encrypted as `llm-api-key` in `hindsight-secrets.json` and is rendered only
+into the root-readable runtime environment. Embeddings and reranking remain local.
+
+Pareto requires streaming requests. The pinned image's startup installs the
+hostname-scoped `hindsight-hotfix/pareto_stream.py` adapter, which collects
+chunks with the pinned OpenAI SDK and returns the completed response expected
+by Hindsight. Tool arguments and token usage are preserved; incomplete streams
+fail rather than becoming partial memories. Existing streaming callers and
+other endpoints are unchanged. The SDK version gate requires review on upgrades.
+
+Run `test_pareto_stream.py`, `test_delta_repair.py`, and `test_deployment.py`
+in the pinned Hindsight image with its dependencies installed and `TMPDIR=/tmp`.
+Use `python -m unittest discover -s /opt/hindsight-hotfix -p 'test_*.py'`.
+Live probes should use synthetic prompts and must not print provider credentials.
+
 ## Host resource protection and network recovery
 
 The entire `crow-ai` container has a 48 GiB soft memory limit, a 52 GiB hard

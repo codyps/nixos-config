@@ -87,11 +87,10 @@ in
         HINDSIGHT_API_HOST = "127.0.0.1";
         HINDSIGHT_API_PORT = "18788";
         HINDSIGHT_API_WORKER_ID = "crow-hindsight";
-        HINDSIGHT_API_LLM_PROVIDER = "deepseek";
-        HINDSIGHT_API_LLM_BASE_URL = "https://api.deepseek.com";
-        HINDSIGHT_API_LLM_MODEL = "deepseek-flash";
+        HINDSIGHT_API_LLM_PROVIDER = "openai";
+        HINDSIGHT_API_LLM_BASE_URL = "https://api.paretoinference.com/v1";
+        HINDSIGHT_API_LLM_MODEL = "deepseek/deepseek-v4.1-flash";
         HINDSIGHT_API_LLM_REASONING_EFFORT = "none";
-        HINDSIGHT_API_LLM_EXTRA_BODY = builtins.toJSON { thinking.type = "disabled"; };
         HINDSIGHT_API_LLM_MAX_CONCURRENT = "8";
         HINDSIGHT_API_LLM_TIMEOUT = "120";
         HINDSIGHT_API_REFLECT_WALL_TIMEOUT = "600";

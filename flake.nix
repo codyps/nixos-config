@@ -811,6 +811,17 @@
                 hostPlatform = "aarch64-darwin";
               };
               nix.settings.use-case-hack = false;
+              # rva's binary cache (rivian/co/rvtech-access, README "Nix binary
+              # cache"): main's aarch64-darwin builds, signed by its CI. Only on
+              # the RVTech VPN: off it the name does not resolve, and with
+              # AnyConnect up its 10.216.x addresses time out unless
+              # `rva vpn --env rvtech --fix` steers them into GlobalProtect.
+              # connect-timeout keeps that from stalling every build for minutes.
+              nix.settings.extra-substituters = [ "https://nix-cache.site.rivianvw.io" ];
+              nix.settings.extra-trusted-public-keys = [
+                "nix-cache.site.rivianvw.io-1:sk8V1zBpP1UBFUcb9C9NTUphvFqONS9WlGIC3IEZxMU="
+              ];
+              nix.settings.connect-timeout = 5;
               nix.extraOptions = ''
                 bash-prompt-prefix = (nix:$name)\040
                 #upgrade-nix-store-path-url = "https://install.determinate.systems/nix-upgrade/stable/universal";

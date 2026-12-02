@@ -37,7 +37,8 @@
       lvs = {
         root = {
           # LVM accepts bytes with the B suffix and rounds to whole extents.
-          size = "1000000000000B";
+          # 2 TiB, matching the live volume after `lvextend -L 2T`.
+          size = "2199023255552B";
           content = {
             type = "btrfs";
             subvolumes = {

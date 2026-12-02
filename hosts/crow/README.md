@@ -37,10 +37,10 @@ saved firmware default directly from Linux is not supported by this helper.
 ## Storage and boot
 
 `disko.nix` defines a 2 GiB ESP and a LUKS2 `cryptroot` partition containing
-LVM volume group `crow`. The `root` LV initially holds 1,000,000,000,000 bytes
-(1 TB, rounded up to a whole LVM extent), shared by the Btrfs `/root`, `/nix`,
-`/persist`, and `/home` subvolumes. The `swap` LV holds 8 GiB. The remaining
-roughly 3 TB stays unallocated in the volume group. There is no swap file,
+LVM volume group `crow`. The `root` LV holds 2,199,023,255,552 bytes (2 TiB,
+exactly 524288 extents), shared by the Btrfs `/root`, `/nix`, `/persist`, and
+`/home` subvolumes. The `swap` LV holds 8 GiB. The remaining roughly 1.6 TiB
+stays unallocated in the volume group. There is no swap file,
 second encryption password, zram device, or hibernation configuration.
 
 Like Warbler, the root subvolume is recreated at boot. The reset service waits

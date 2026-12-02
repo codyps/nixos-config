@@ -20,7 +20,7 @@ in
 assert failures c == [ ];
 assert failures recovery == [ ];
 assert c.disko.devices.disk.system.content.partitions.crypt.content.content.type == "lvm_pv";
-assert c.disko.devices.lvm_vg.crow.lvs.root.size == "1000000000000B";
+assert c.disko.devices.lvm_vg.crow.lvs.root.size == "2199023255552B";
 assert c.fileSystems."/".device == "/dev/crow/root";
 assert map (s: s.device) c.swapDevices == [ "/dev/crow/swap" ];
 assert c.boot.initrd.services.lvm.enable;

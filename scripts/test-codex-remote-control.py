@@ -17,7 +17,7 @@ spec.loader.exec_module(remote_control)
 
 
 class RecoveryTest(unittest.TestCase):
-    def exercise(self, error=False):
+    def exercise(self, error=False, status="connecting"):
         calls = []
         failures = []
 
@@ -32,8 +32,10 @@ class RecoveryTest(unittest.TestCase):
                 # Notifications can arrive before the matching RPC response.
                 websocket.send(json.dumps({"method": "remoteControl/status/changed", "params": {"status": "disabled"}}))
                 response = {"id": 2}
-                response.update({"error": {"code": -32000, "message": "signed out"}} if error else {"result": {"status": "connecting"}})
+                response.update({"error": {"code": -32000, "message": "signed out"}} if error else {"result": {"status": status}})
                 websocket.send(json.dumps(response))
+                if not error and status == "connecting":
+                    websocket.send(json.dumps({"method": "remoteControl/status/changed", "params": {"status": "connected"}}))
             except Exception as exception:
                 failures.append(exception)
 
@@ -45,6 +47,9 @@ class RecoveryTest(unittest.TestCase):
                 try:
                     if error:
                         with self.assertRaisesRegex(RuntimeError, "signed out"):
+                            remote_control.enable(socket_path)
+                    elif status == "disconnected":
+                        with self.assertRaisesRegex(RuntimeError, "status: disconnected"):
                             remote_control.enable(socket_path)
                     else:
                         # Repeated checks must work on an already running server.
@@ -61,6 +66,9 @@ class RecoveryTest(unittest.TestCase):
 
     def test_reenable_existing_server(self):
         self.exercise()
+
+    def test_disconnected_relay_is_reported(self):
+        self.exercise(status="disconnected")
 
     def test_authentication_failure_is_reported(self):
         self.exercise(error=True)

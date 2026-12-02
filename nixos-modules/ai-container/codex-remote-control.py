@@ -27,7 +27,17 @@ def enable(socket_path):
             "capabilities": {"experimentalApi": True},
         })
         websocket.send(json.dumps({"method": "initialized"}))
-        request(websocket, 2, "remoteControl/enable", {"ephemeral": True})
+        status = request(websocket, 2, "remoteControl/enable", {"ephemeral": True}).get("status")
+        deadline = time.monotonic() + 10
+        while status == "connecting" and time.monotonic() < deadline:
+            try:
+                message = json.loads(websocket.recv(timeout=max(0, deadline - time.monotonic())))
+            except TimeoutError:
+                break
+            if message.get("method") == "remoteControl/status/changed":
+                status = message["params"].get("status")
+        if status != "connected":
+            raise RuntimeError(f"Codex remote-control relay is not connected (status: {status})")
 
 
 if __name__ == "__main__":

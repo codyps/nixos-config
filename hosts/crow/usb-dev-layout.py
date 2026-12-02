@@ -1,7 +1,7 @@
-"""Maintain normal /dev names for USB-only nodes in the read-only host mirror.
+"""Maintain normal /dev names for mirrored USB and CUSE-only nodes.
 
 Runs as remapped guest root, never as host root. No device creation privileges
-are required: aliases follow the existing USB nodes, including hotplug changes.
+are required: aliases follow the existing nodes, including hotplug changes.
 """
 
 import json

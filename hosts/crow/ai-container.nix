@@ -1,7 +1,21 @@
 { config, lib, pkgs, hardwareIdentities, ... }:
 let
-  # Host udev mirrors USB nodes into a directory shared with the guest.
-  usbDeviceNode = pkgs.writeShellScript "crow-ai-usb-device" ''
+  # Guest root's host-side identity. USB/IP's vhci_hcd attributes are root-only
+  # on the host, so hand them to this ID for `sudo usbip attach` in the guest.
+  uidBase = config.containers.crow-ai.privateUsers;
+  vhciAttributes = pkgs.writeShellScript "crow-ai-vhci-attributes" ''
+    set -eu
+    for attribute in attach detach; do
+      path=/sys/devices/platform/vhci_hcd.0/"$attribute"
+      if [ -e "$path" ]; then
+        ${pkgs.coreutils}/bin/chown ${toString uidBase}:${toString uidBase} -- "$path"
+        ${pkgs.coreutils}/bin/chmod 0200 -- "$path"
+      fi
+    done
+  '';
+  # Host udev mirrors USB nodes and CUSE character devices into a directory
+  # shared with the guest.
+  deviceNode = pkgs.writeShellScript "crow-ai-device" ''
     set -eu
     case "$DEVNAME" in
       /dev/*) node="/dev/crow-ai-usb/''${DEVNAME#/dev/}" ;;
@@ -29,9 +43,12 @@ in
     "kernel.perf_event_paranoid" = 1;
     "kernel.yama.ptrace_scope" = 0;
   };
-  # The guest cannot load the host kernel modules needed by nested Docker or FUSE.
-  # Register USB disk majors before systemd resolves the device allowlist.
-  boot.kernelModules = [ "overlay" "bridge" "veth" "br_netfilter" "xt_nat" "ip_tables" "iptable_nat" "fuse" "usb_storage" "uas" "sd_mod" ];
+  # The guest cannot load the host kernel modules needed by nested Docker, FUSE,
+  # CUSE, or USB/IP. Register USB disk majors before systemd resolves the device
+  # allowlist. vhci-hcd backs USB/IP client attachments. The guest shares this
+  # kernel, so the virtual host controller is created here; its devices appear
+  # through the same udev mirror as locally connected hardware.
+  boot.kernelModules = [ "overlay" "bridge" "veth" "br_netfilter" "xt_nat" "ip_tables" "iptable_nat" "fuse" "cuse" "usb_storage" "uas" "sd_mod" "vhci-hcd" ];
 
   # Primary AI environment; no AI account or sandbox is created on the host.
   # /var/lib is persisted on Crow's encrypted /persist filesystem.
@@ -51,8 +68,18 @@ in
   services.udev.extraRules = ''
     # The guest's remapped user cannot use the host's kvm group permissions.
     ACTION=="add|change", SUBSYSTEM=="misc", KERNEL=="kvm", RUN+="${pkgs.acl}/bin/setfacl -m u:${toString (config.containers.crow-ai.privateUsers + 1001)}:rw /dev/kvm"
-    ACTION=="add|change", SUBSYSTEMS=="usb", ENV{MAJOR}!="", ENV{CROW_AI_USB}="1", RUN+="${usbDeviceNode}"
-    ACTION=="remove", ENV{CROW_AI_USB}=="1", RUN+="${usbDeviceNode}"
+    # CUSE servers may run as cody-ai or guest root; /dev/cuse is root-only on
+    # the host.
+    ACTION=="add|change", SUBSYSTEM=="misc", KERNEL=="cuse", RUN+="${pkgs.acl}/bin/setfacl -m u:${toString (config.containers.crow-ai.privateUsers + 1001)}:rw,u:${toString config.containers.crow-ai.privateUsers}:rw /dev/cuse"
+    ACTION=="add|change", SUBSYSTEMS=="usb", ENV{MAJOR}!="", ENV{CROW_AI_USB}="1", RUN+="${deviceNode}"
+    ACTION=="remove", ENV{CROW_AI_USB}=="1", RUN+="${deviceNode}"
+    # CUSE creates a new character device per server. Mirror it like a USB
+    # node so the guest layout service links it to the requested /dev name.
+    ACTION=="add|change", SUBSYSTEM=="cuse", ENV{MAJOR}!="", RUN+="${deviceNode}"
+    ACTION=="remove", SUBSYSTEM=="cuse", RUN+="${deviceNode}"
+    # vhci_hcd is a platform device; its write-only attach/detach attributes
+    # must belong to the guest's root for USB/IP client attachments.
+    ACTION=="add|change", SUBSYSTEM=="platform", KERNEL=="vhci_hcd.0", RUN+="${vhciAttributes}"
   '';
   containers.crow-ai = {
     bindMounts."/run/hardware-identities" = {
@@ -70,6 +97,7 @@ in
     allowedDevices = [
       { node = "/dev/kvm"; modifier = "rw"; }
       { node = "/dev/fuse"; modifier = "rwm"; }
+      { node = "/dev/cuse"; modifier = "rwm"; }
       { node = "char-*"; modifier = "rw"; }
       { node = "block-*"; modifier = "rw"; }
     ];
@@ -81,8 +109,22 @@ in
       hostPath = "/dev/crow-ai-usb/bus/usb";
       isReadOnly = true;
     };
+    # USB/IP's control attributes live in sysfs. nspawn normally exposes /sys
+    # read-only; this subtree must stay writable for `sudo usbip attach` and
+    # `sudo usbip detach`. Ownership is set by the udev rule above, and
+    # attached devices are mirrored back through /dev/bus/usb.
+    bindMounts."/sys/devices/platform/vhci_hcd.0" = {
+      hostPath = "/sys/devices/platform/vhci_hcd.0";
+      isReadOnly = false;
+    };
     bindMounts."/dev/fuse" = {
       hostPath = "/dev/fuse";
+      isReadOnly = false;
+    };
+    # CUSE servers open this host misc device; created CUSE devices arrive
+    # through the mirror instead of a static path.
+    bindMounts."/dev/cuse" = {
+      hostPath = "/dev/cuse";
       isReadOnly = false;
     };
     bindMounts."/dev/kvm" = {
@@ -111,7 +153,7 @@ in
       imports = [ ../../nixos-modules/ai-container ];
       networking.hostName = "crow-ai";
       systemd.services.crow-ai-usb-dev-layout = {
-        description = "Expose USB devices at their normal guest /dev paths";
+        description = "Expose mirrored USB and CUSE devices at their normal guest /dev paths";
         wantedBy = [ "multi-user.target" ];
         serviceConfig = {
           ExecStartPre = "${pkgs.python3}/bin/python3 -E -s ${./usb-dev-layout.py} --once";
@@ -187,6 +229,9 @@ in
         linkConfig.RequiredForOnline = false;
       };
       nixpkgs.pkgs = pkgs;
+      # Built from the host kernel sources so the userspace side matches the
+      # shared vhci_hcd/usbip kernel modules.
+      environment.systemPackages = [ config.boot.kernelPackages.usbip ];
       # Allow all ports on the private link used by Tailscale's subnet route.
       networking.firewall.trustedInterfaces = [ "eth0" ];
     };
@@ -202,6 +247,13 @@ in
     # no longer in use when preStart moves it.
     conflicts = [ "container@ai.service" ];
     preStart = ''
+      # USB/IP control attributes may predate the udev rule after a rebuild,
+      # and a module reload resets their ownership. Ensure vhci_hcd exists and
+      # is writable from the guest before nspawn binds the subtree.
+      ${pkgs.kmod}/bin/modprobe vhci-hcd
+      ${vhciAttributes}
+      # CUSE's host-only /dev/cuse may not have received its ACL yet.
+      ${pkgs.kmod}/bin/modprobe cuse
       # Preserve the old container state while renaming it away from the "ai"
       # machine name. Refuse to start a second copy if the old unit is live.
       if [ -d /var/lib/nixos-containers/ai ] && [ ! -e /var/lib/nixos-containers/crow-ai ]; then
@@ -227,8 +279,11 @@ in
       # normal boot coldplug, so this is idempotent; --wait ensures udevd has
       # processed them before the container binds the mirror.
       ${pkgs.systemd}/bin/udevadm trigger --subsystem-match=usb --action=add --wait
-      # Apply KVM access even when its device predates the new udev rule.
+      # Replay existing CUSE devices so the same mirror starts complete.
+      ${pkgs.systemd}/bin/udevadm trigger --subsystem-match=cuse --action=add --wait
+      # Apply KVM and CUSE access even when the devices predate new udev rules.
       ${pkgs.systemd}/bin/udevadm trigger --subsystem-match=misc --sysname-match=kvm --action=change --wait
+      ${pkgs.systemd}/bin/udevadm trigger --subsystem-match=misc --sysname-match=cuse --action=change --wait
     '';
   };
   # Override systemd's 80-container-ve.network, which otherwise replaces

@@ -432,6 +432,15 @@ to apply this device access (interrupting guest sessions). In the guest,
 verify `test -r /dev/fuse && test -w /dev/fuse` and `fusermount3 --version`,
 then test a mount with the intended FUSE application.
 
+CUSE character devices can be created from the guest. The host loads the CUSE
+module, passes `/dev/cuse` with an ACL for `cody-ai`, and mirrors each device
+created by a CUSE server into the same read-only device mirror as USB nodes.
+A guest service therefore exposes the server's requested name as `/dev/NAME`
+within about half a second, with the same removal behavior as USB hotplug.
+After rebuilding, restart `container@crow-ai` on Crow to apply this access
+(interrupting guest sessions). In the guest, verify `test -w /dev/cuse`, then
+start the CUSE server and check its device path.
+
 KVM virtual machines can run as `cody-ai` through the writable `/dev/kvm`
 bind mount. Host udev grants the container-mapped user read/write access
 with an ACL, preserving the host's KVM ownership and group permissions.
@@ -442,7 +451,7 @@ After rebuilding, restart `container@crow-ai` on Crow to apply the bind mount
 USB devices use normal kernel device paths with read/write access for
 `cody-ai`: `/dev/sdb1`, `/dev/hidraw0`, `/dev/ttyUSB0`, `/dev/ttyACM0`, and
 `/dev/input/event0`, for example. Raw USB nodes are directly available under
-`/dev/bus/usb`. Host udev maintains a USB-only mirror, bound read-only at
+`/dev/bus/usb`. Host udev maintains a USB and CUSE mirror, bound read-only at
 `/run/crow-ai-usb-devices`; a guest service maintains normal `/dev` links to
 its block and character nodes, including hotplug removal, within about half
 a second. Existing container devices are never overwritten. The raw USB
@@ -452,6 +461,25 @@ Persistent udev aliases such as `/dev/serial/by-id` are not mirrored.
 Internal disks are not mirrored. This grants direct write access to USB disks;
 coordinate host and guest use to avoid corrupting filesystems mounted on the
 host.
+
+USB/IP clients work in the guest through the shared host kernel. Crow loads
+`vhci_hcd` and passes its attach/detach control attributes to the guest's
+root; the guest's `usbip` is built from the same kernel sources. Use sudo for
+operations that change attachments:
+
+```sh
+sudo usbip list -r SERVER
+sudo usbip attach -r SERVER -b 1-1
+sudo usbip port
+sudo usbip detach -p 00
+```
+
+Attached devices appear on the host's virtual USB controller and propagate
+through the normal USB mirror, so they receive the same `cody-ai` ownership
+and `/dev` names as locally connected hardware. vhci ports are shared with the
+host: detaching a port detaches whichever attachment uses it. A remote device
+is still bound to host kernel drivers, so only attach USB/IP servers you
+trust. Applying this support requires restarting `container@crow-ai` on Crow.
 
 `cody-ai` has passwordless sudo for all commands in Crow's container. Check
 with `sudo -n id`. Sudo grants root inside the guest's user namespace.

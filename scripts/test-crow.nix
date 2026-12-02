@@ -65,6 +65,22 @@ assert c.containers.crow-ai.bindMounts."/dev/fuse".hostPath == "/dev/fuse";
 assert !c.containers.crow-ai.bindMounts."/dev/fuse".isReadOnly;
 assert guest.programs.fuse.enable;
 assert guest.security.wrappers.fusermount3.setuid;
+# CUSE servers need /dev/cuse and their created character devices mirrored
+# into the guest; the existing USB mirror/layout service carries both.
+assert builtins.elem "cuse" c.boot.kernelModules;
+assert builtins.elem { node = "/dev/cuse"; modifier = "rwm"; } c.containers.crow-ai.allowedDevices;
+assert c.containers.crow-ai.bindMounts."/dev/cuse".hostPath == "/dev/cuse";
+assert !c.containers.crow-ai.bindMounts."/dev/cuse".isReadOnly;
+assert lib.hasInfix "KERNEL==\"cuse\"" c.services.udev.extraRules;
+assert lib.hasInfix "SUBSYSTEM==\"cuse\"" c.services.udev.extraRules;
+# USB/IP clients need the host's vhci_hcd and writable control attributes in
+# the guest; attached devices flow back through the normal USB device mirror.
+assert builtins.elem "vhci-hcd" c.boot.kernelModules;
+assert !c.containers.crow-ai.bindMounts."/sys/devices/platform/vhci_hcd.0".isReadOnly;
+assert lib.hasInfix "vhci_hcd.0" c.services.udev.extraRules;
+assert lib.any (line: lib.hasInfix "modprobe vhci-hcd" (builtins.readFile line))
+  c.systemd.services."container@crow-ai".serviceConfig.ExecStartPre;
+assert lib.any (package: lib.hasPrefix "usbip-" (package.name or "")) guest.environment.systemPackages;
 assert c.containers.crow-ai.privateUsers == 1048576;
 # mlock budget: the container boundary and the guest's managers/PAM must agree.
 assert c.systemd.services."container@crow-ai".serviceConfig.LimitMEMLOCK == "16G";
@@ -171,7 +187,7 @@ assert c.programs.adminCommands.commands ? opencode-pair;
 assert lib.hasInfix "origin=http://127.0.0.1:49375" (builtins.readFile (builtins.head c.programs.adminCommands.commands.opencode-pair));
 assert lib.hasInfix "origin=http://10.80.0.2:49375" (builtins.readFile (builtins.head c.programs.adminCommands.commands.opencode-pair));
 assert lib.hasInfix "public=https://crow.little-moth.ts.net:8444" (builtins.readFile (builtins.head c.programs.adminCommands.commands.opencode-pair));
-assert guest.systemd.network.networks."10-ai".routes == [ { Gateway = "10.80.0.1"; Destination = "100.64.0.0/10"; } ];
+assert guest.systemd.network.networks."10-ai".routes == [{ Gateway = "10.80.0.1"; Destination = "100.64.0.0/10"; }];
 assert guest.services.resolved.settings.Resolve.DNS == "10.80.0.1";
 assert guest.services.resolved.settings.Resolve.Domains == "~little-moth.ts.net";
 assert c.services.resolved.settings.Resolve.DNSStubListenerExtra == "10.80.0.1:53";
@@ -251,7 +267,9 @@ assert lib.any (p: p.name == "restic-truenas") c.environment.systemPackages;
   remappedRoot = true;
   privateNixDaemon = true;
   usbMountBroker = true;
+  usbipClient = true;
   fuse = true;
+  cuse = true;
   routedContainer = true;
   opencodeHostServer = true;
   opencodeSandbox = true;

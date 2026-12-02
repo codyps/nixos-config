@@ -43,6 +43,7 @@ assert c.virtualisation.oci-containers.containers.hindsight.environment.HINDSIGH
 assert c.virtualisation.oci-containers.containers.hindsight.environment.HINDSIGHT_API_LLM_BASE_URL == "https://api.paretoinference.com/v1";
 assert c.virtualisation.oci-containers.containers.hindsight.environment.HINDSIGHT_API_LLM_MODEL == "deepseek/deepseek-v4.1-flash";
 assert c.virtualisation.oci-containers.containers.hindsight.environment.HINDSIGHT_API_LLM_REASONING_EFFORT == "none";
+assert c.virtualisation.oci-containers.containers.hindsight.environment.HINDSIGHT_API_LLM_MAX_CONCURRENT == "1";
 assert !(c.virtualisation.oci-containers.containers.hindsight.environment ? HINDSIGHT_API_LLM_API_KEY);
 assert c.services.dedupit.enable;
 assert c.services.dedupit.device == "/dev/mapper/crow-root";

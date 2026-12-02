@@ -91,7 +91,8 @@ in
         HINDSIGHT_API_LLM_BASE_URL = "https://api.paretoinference.com/v1";
         HINDSIGHT_API_LLM_MODEL = "deepseek/deepseek-v4.1-flash";
         HINDSIGHT_API_LLM_REASONING_EFFORT = "none";
-        HINDSIGHT_API_LLM_MAX_CONCURRENT = "8";
+        # One retain job can fan out across chunks; bound provider requests too.
+        HINDSIGHT_API_LLM_MAX_CONCURRENT = "1";
         HINDSIGHT_API_LLM_TIMEOUT = "120";
         HINDSIGHT_API_REFLECT_WALL_TIMEOUT = "600";
         HINDSIGHT_API_EMBEDDINGS_PROVIDER = "local";

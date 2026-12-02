@@ -76,6 +76,11 @@ Hindsight uses Pareto Inference's OpenAI-compatible endpoint at
 SOPS-encrypted as `llm-api-key` in `hindsight-secrets.json` and is rendered only
 into the root-readable runtime environment. Embeddings and reranking remain local.
 
+Inference concurrency is capped at one. A single ingestion job can fan out across
+multiple extraction chunks; limiting the job replay alone does not limit those
+requests. This reduced rate-limit failures during backlog recovery; provider
+backoff can still be needed for large refreshes.
+
 Pareto requires streaming requests. The pinned image's startup installs the
 hostname-scoped `hindsight-hotfix/pareto_stream.py` adapter, which collects
 chunks with the pinned OpenAI SDK and returns the completed response expected

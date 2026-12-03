@@ -30,6 +30,11 @@ avoid adding an unrelated OpenSSL fallback store. Node uses
 their embedded roots. `NODE_EXTRA_CA_CERTS` also points to the same filtered
 bundle for clients such as native Claude Code's updater that require it
 explicitly. Keep both settings: `NODE_EXTRA_CA_CERTS` alone only adds trust.
+Native Claude Code is the exception: its Bun runtime loads an empty root store
+when `NODE_OPTIONS` carries `--use-openssl-ca` (or `--use-system-ca`) and then
+fails every API request with `UNABLE_TO_GET_ISSUER_CERT_LOCALLY`. Home Manager
+defines a `claude` shell function that starts it with `NODE_OPTIONS` unset.
+`.zshenv` restores the flag in the shells Claude spawns (`CLAUDECODE` set).
 
 For Erlang/Elixir, `ERL_AFLAGS` and `ERL_ZFLAGS` pass `-config` with a
 generated file that sets the `public_key` application's `cacerts_path` to the

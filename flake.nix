@@ -60,9 +60,16 @@
   outputs = { self, dedupit, zpl, atuin, nixpkgs, nixpkgs-darwin, flake-utils, nix-darwin, nix-darwin-26-05, home-manager, home-manager-26-05, nixos-wsl, nixos-vscode-server, impermanence, sops-nix, disko, lanzaboote, clipway }:
     let
       hardwareSettings = import ./lib/hardware-identities.nix ./config/hardware-fixtures;
-      withCommonModules = constructor: args: constructor (args // {
+      # `hardwareIdentities` (from lib.mkHardwareIdentities) lets downstream
+      # flakes resolve their own hosts' schema, fixtures and SOPS files.
+      withCommonModules = constructor: { hardwareIdentities ? hardwareSettings, ... }@args: constructor ((removeAttrs args [ "hardwareIdentities" ]) // {
         modules = [
-          { _module.args = { hardwareIdentities = hardwareSettings.runtimeGet; }; }
+          { _module.args = { hardwareIdentities = hardwareIdentities.runtimeGet; }; }
+          {
+            services.hardwareIdentities = {
+              inherit (hardwareIdentities) schemaFile fixturesFile secretsDirectory;
+            };
+          }
           ./modules/nix-cache.nix
           ./modules/terminfo.nix
           ./modules/admin-commands.nix
@@ -173,6 +180,9 @@
       };
       nixpkgsConfig = mkNixpkgsConfig nixpkgs;
       nixpkgsDarwinConfig = mkNixpkgsConfig nixpkgs-darwin;
+      nixosSystem = args: withCommonModules nixpkgs.lib.nixosSystem (args // {
+        modules = [ ./nixos-modules/ca-trust.nix ./nixos-modules/gpg-agent-forwarding.nix ./nixos-modules/btrfs-balance.nix ] ++ args.modules;
+      });
       x86_64DarwinHomeModule = {
         # Legacy nix-shell/nix-build imports consult this file. Flake imports
         # continue setting the option explicitly above.
@@ -416,13 +426,22 @@
       ) // {
       lib.hardwareIdentities = hardwareSettings;
       lib.hardwareIdentityChecks = import ./scripts/check-hardware-configurations.nix { flake = self; };
+
+      # Interface for downstream (private) flakes that build on this one; see
+      # docs/downstream-flakes.md. Each builder adds the same shared modules
+      # as the hosts defined here. Pass `specialArgs.self` = the downstream
+      # flake so autoUpgrade and configurationRevision refer to it.
+      lib.nixosSystem = nixosSystem;
+      lib.darwinSystem = withCommonModules nix-darwin.lib.darwinSystem;
+      lib.darwinSystem-26-05 = withCommonModules nix-darwin-26-05.lib.darwinSystem;
+      lib.homeManagerConfiguration = withCommonModules home-manager.lib.homeManagerConfiguration;
+      lib.mkHardwareIdentities = import ./lib/hardware-identities.nix;
+      lib.nixpkgsConfig = nixpkgsConfig;
+      lib.nixpkgsDarwinConfig = nixpkgsDarwinConfig;
+      homeModules.default = ./home-manager/home.nix;
+      homeModules.darwin = ./nix-darwin/home.nix;
     } //
     (
-      let
-        nixosSystem = args: withCommonModules nixpkgs.lib.nixosSystem (args // {
-          modules = [ ./nixos-modules/ca-trust.nix ./nixos-modules/gpg-agent-forwarding.nix ./nixos-modules/btrfs-balance.nix ] ++ args.modules;
-        });
-      in
       {
         nixosModules.secure-unlock = {
           imports = [ lanzaboote.nixosModules.lanzaboote ./nixos-modules/secure-unlock ];
@@ -431,6 +450,9 @@
         nixosModules.actions-vm-image = import ./nixos-modules/actions-vm-image.nix;
         nixosModules.actions-vm-scaler = import ./nixos-modules/actions-vm-scaler.nix;
         darwinModules.nix-dynamic-machines = import ./nix-darwin/modules/nix-dynamic-machines.nix;
+        # Shared host baselines for downstream flakes (with lib.nixosSystem / lib.darwinSystem).
+        nixosModules.common = ./nixos/common.nix;
+        darwinModules.common = ./nix-darwin/configuration.nix;
         nixosConfigurations = {
           crow = nixosSystem {
             system = "x86_64-linux";
@@ -638,36 +660,6 @@
             ];
           };
 
-          # work vmware vm
-          trunix = nixosSystem {
-            system = "x86_64-linux";
-            modules = [
-              ./nixos/trunix/configuration.nix
-            ];
-          };
-
-          # work utm vm
-          maclay = nixosSystem {
-            system = "aarch64-linux";
-            specialArgs = { inherit home-manager self; };
-            modules = [
-              ./nixos/common.nix
-              ./hosts/maclay/configuration.nix
-              home-manager.nixosModules.home-manager
-              ({ pkgs, ... }: {
-                nixpkgs = nixpkgsConfig;
-                home-manager.useGlobalPkgs = true;
-                home-manager.useUserPackages = true;
-                home-manager.users.cody.imports = [
-                  ./home-manager/home.nix
-                ];
-                home-manager.users.cody.home.packages = [
-                  pkgs.nerdctl
-                ];
-              })
-            ];
-          };
-
           # x-mbp vmware vm
           adams = nixosSystem {
             system = "x86_64-linux";
@@ -795,128 +787,6 @@
               };
             }
             ./hosts/u3/darwin.nix
-          ];
-        };
-
-        darwinConfigurations."RVW-LYY7YT7329M" = (withCommonModules nix-darwin.lib.darwinSystem) {
-          specialArgs = { inherit self; };
-          modules = [
-            ({ ... }: {
-              system.primaryUser = "codyschafer";
-              users.users.codyschafer = {
-                name = "codyschafer";
-                home = "/Users/codyschafer";
-              };
-              nixpkgs = nixpkgsConfig // {
-                hostPlatform = "aarch64-darwin";
-              };
-              nix.settings.use-case-hack = false;
-              # rva's binary cache (rivian/co/rvtech-access, README "Nix binary
-              # cache"): main's aarch64-darwin builds, signed by its CI. Only on
-              # the RVTech VPN: off it the name does not resolve, and with
-              # AnyConnect up its 10.216.x addresses time out unless
-              # `rva vpn --env rvtech --fix` steers them into GlobalProtect.
-              # connect-timeout keeps that from stalling every build for minutes.
-              nix.settings.extra-substituters = [ "https://nix-cache.site.rivianvw.io" ];
-              nix.settings.extra-trusted-public-keys = [
-                "nix-cache.site.rivianvw.io-1:sk8V1zBpP1UBFUcb9C9NTUphvFqONS9WlGIC3IEZxMU="
-              ];
-              nix.settings.connect-timeout = 5;
-              nix.extraOptions = ''
-                bash-prompt-prefix = (nix:$name)\040
-                #upgrade-nix-store-path-url = "https://install.determinate.systems/nix-upgrade/stable/universal";
-              '';
-
-              # Home Manager's .zshrc runs compinit after extending fpath with
-              # the user profile. A second compinit here sees a different
-              # file count, so each call invalidates the other's ~/.zcompdump
-              # and startup rebuilds the completion dump twice (1.5-5s).
-              programs.zsh.enableGlobalCompInit = false;
-            })
-            ./nix-darwin/configuration.nix
-            ({ pkgs, ... }: {
-              environment.systemPackages = with pkgs; [
-                mkcert
-                nss.tools
-                helm-docs
-                kubeswitch
-                kubectx
-                krew
-                kubectl
-                kubectl-df-pv
-                (wrapHelm kubernetes-helm {
-                  plugins = with kubernetes-helmPlugins; [
-                    helm-diff
-                    helm-schema
-                    helm-docs
-                  ];
-                })
-              ];
-
-              services.dnsmasq = {
-                enable = true;
-                addresses = {
-                  ".test" = "192.168.6.137";
-                };
-                bind = "127.0.0.111";
-              };
-
-              homebrew = {
-                enable = true;
-                casks = [
-                  "rivian/rvt/rvt"
-                ];
-                taps = [
-                  {
-                    name = "rivian/rvt";
-                    clone_target = "ssh://git@gitlab.rivianvw.io/co/vehicle-and-fleet-applications/sdk-and-libraries/homebrew-rvt";
-                    force_auto_update = true;
-                    trusted = true;
-                  }
-                ];
-                enableZshIntegration = true;
-              };
-            })
-            ({ ... }: {
-              nix.buildMachines = [{
-                sshUser = "nix-ssh";
-                hostName = "maclay.local";
-                systems = [ "aarch64-linux" "x86_64-linux" ];
-                maxJobs = 4;
-                speedFactor = 20;
-                sshKey = "/etc/nix/keys/maclay_ed25519";
-                publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSVA5NVdyeTBGOUFjbWp2cldZOWVJZnQ3TGdPWDF2NU9HdnN1cjBIb29oWWIgcm9vdEBuaXhvcwo=";
-                supportedFeatures = [ "benchmark" "big-parallel" "kvm" ];
-                protocol = "ssh-ng";
-              }];
-            })
-            home-manager.darwinModules.home-manager
-            ({ pkgs, ... }: {
-              home-manager.useGlobalPkgs = true;
-              home-manager.useUserPackages = true;
-              home-manager.users.codyschafer = {
-                imports = [
-                  ./nix-darwin/home.nix
-                  ./home-manager/home.nix
-                ];
-                home.file = {
-                  ".ssh/config.d/1password".text = ''
-                    Host *
-                            IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
-                  '';
-                };
-                home.packages = with pkgs; [
-                  _1password-cli
-                ];
-                # The oMLX installer appends this to ~/.zshrc, replacing
-                # Home Manager's link; keep its CLI shims on PATH here.
-                home.sessionPath = [ "/Users/codyschafer/.omlx/bin" ];
-                programs.claude-code.enable = true;
-                programs.direnv.config = {
-                  whitelist = { prefix = [ "/Volumes/dev/rivian/" ]; };
-                };
-              };
-            })
           ];
         };
 

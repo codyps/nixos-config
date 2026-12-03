@@ -1,11 +1,17 @@
 # Public template markers and semantic device names; identities are resolved at installation.
-source:
+# Accepts a fixture directory, or an attribute set so downstream flakes can
+# supply their own schema, committed fixtures and encrypted host files.
+arg:
 let
-  input = source;
+  args = if builtins.isAttrs arg && !(arg ? outPath) then arg else { source = arg; };
+  input = args.source;
+  schemaFile = args.schemaFile or ./hardware-identities-schema.json;
+  fixturesFile = args.fixturesFile or ../config/hardware-fixtures/hardware-identities.json;
+  secretsDirectory = args.secretsDirectory or ../secrets/hardware;
   metadata = builtins.fromJSON (builtins.readFile (input + "/metadata.json"));
   values = builtins.fromJSON (builtins.readFile (input + "/hardware-identities.json"));
-  schema = builtins.fromJSON (builtins.readFile ./hardware-identities-schema.json);
-  fixtures = builtins.fromJSON (builtins.readFile ../config/hardware-fixtures/hardware-identities.json);
+  schema = builtins.fromJSON (builtins.readFile schemaFile);
+  fixtures = builtins.fromJSON (builtins.readFile fixturesFile);
   matches = schema: value:
     if builtins.isAttrs schema then
       builtins.isAttrs value && builtins.attrNames schema == builtins.attrNames value
@@ -32,7 +38,7 @@ assert !metadata.fixture || values == fixtures;
   # Newer Nix can evaluate a Git tree without materializing its source path.
   # The external CI verifier needs an actual directory, not that virtual path.
   inputPath = toString (builtins.path { path = input; name = "hardware-fixtures"; });
-  inherit values;
+  inherit values schemaFile fixturesFile secretsDirectory;
   runtimeGet = host: path:
     let kind = builtins.foldl' (value: key: builtins.getAttr key value) schema.${host} path;
     in if kind == "uuid" then host + "-" + builtins.concatStringsSep "-" (map (builtins.replaceStrings [ "/" "." ] [ "_" "_" ]) path)

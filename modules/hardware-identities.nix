@@ -1,7 +1,7 @@
 { config, lib, options, pkgs, ... }:
 let
   cfg = config.services.hardwareIdentities;
-  schema = builtins.fromJSON (builtins.readFile ../lib/hardware-identities-schema.json);
+  schema = builtins.fromJSON (builtins.readFile cfg.schemaFile);
   host = config.networking.hostName or "";
   isNixos = options ? boot.initrd.systemd;
   hasZfs = schema.${host}.storage ? zfs;
@@ -11,9 +11,9 @@ let
   manifest = pkgs.writeText "hardware-runtime.json" (builtins.toJSON {
     inherit host templates;
     inherit (cfg) stateDirectory allowFixtures;
-    schema = ../lib/hardware-identities-schema.json;
-    fixtures = ../config/hardware-fixtures/hardware-identities.json;
-    encryptedInventory = ../secrets/hardware + "/${host}.json";
+    schema = cfg.schemaFile;
+    fixtures = cfg.fixturesFile;
+    encryptedInventory = cfg.secretsDirectory + "/${host}.json";
     sshKeyPaths = if sopsSshKeyPaths != [ ] then sopsSshKeyPaths else
     map (key: key.path) (builtins.filter (key: key.type == "ed25519") config.services.openssh.hostKeys);
     byteOrder = if pkgs.stdenv.hostPlatform.isBigEndian then "big" else "little";
@@ -55,6 +55,11 @@ in
       default = if (config.fileSystems or { }) ? "/persist" then "/persist/nixos-hardware" else "/var/lib/nixos-hardware";
       description = "Persistent, machine-local hardware inventory and rendered files.";
     };
+    # Downstream flakes (lib.mkHardwareIdentities) point these at their own
+    # schema, generated fixtures and per-host SOPS files.
+    schemaFile = lib.mkOption { type = lib.types.path; default = ../lib/hardware-identities-schema.json; };
+    fixturesFile = lib.mkOption { type = lib.types.path; default = ../config/hardware-fixtures/hardware-identities.json; };
+    secretsDirectory = lib.mkOption { type = lib.types.path; default = ../secrets/hardware; };
     allowFixtures = lib.mkOption { type = lib.types.bool; default = false; internal = true; };
     templates = lib.mkOption {
       default = { };

@@ -1,9 +1,22 @@
 { config, lib, pkgs, ... }:
 let
-  personalHost = !builtins.elem config.networking.hostName [ "maclay" "trunix" "RVW-LYY7YT7329M" ];
+  cfg = config.p.gpgAgentForwarding;
 in
 {
-  config = lib.mkIf personalHost {
+  options.p.gpgAgentForwarding = {
+    forward = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Forward this machine's restricted GPG agent socket over SSH.";
+    };
+    accept = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Accept GPG agent sockets forwarded over SSH by other machines.";
+    };
+  };
+
+  config = lib.mkIf cfg.forward {
     programs.ssh.extraConfig = import ../lib/gpg-agent-forwarding.nix { inherit lib pkgs; };
   };
 }

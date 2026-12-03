@@ -225,21 +225,6 @@
       }
     }
   },
-  "maclay": {
-    "storage": {
-      "fileSystems": {
-        "/": {
-          "uuid": "uuid"
-        },
-        "/boot": {
-          "uuid": "uuid"
-        }
-      },
-      "swap": {
-        "uuid": "uuid"
-      }
-    }
-  },
   "robin": {
     "storage": {
       "zfs": {
@@ -276,21 +261,6 @@
         "/boot": {
           "uuid": "uuid"
         }
-      }
-    }
-  },
-  "trunix": {
-    "storage": {
-      "fileSystems": {
-        "/": {
-          "uuid": "uuid"
-        },
-        "/boot": {
-          "uuid": "uuid"
-        }
-      },
-      "swap": {
-        "uuid": "uuid"
       }
     }
   }

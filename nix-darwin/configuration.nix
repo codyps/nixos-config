@@ -1,4 +1,4 @@
-{ self, pkgs, ... }:
+{ self, lib, pkgs, ... }:
 
 let
   processor = pkgs.stdenv.hostPlatform.uname.processor;
@@ -92,5 +92,6 @@ in
 
   # Lazy trees make `../.` a virtual store path that is never realised, leaving
   # a dangling link that breaks /etc activation. Force a real store copy.
-  environment.etc."nix/source-flake".source = builtins.path { path = ../.; name = "nixos-config-source"; };
+  # Downstream flakes set this to record their own tree instead.
+  environment.etc."nix/source-flake".source = lib.mkDefault (builtins.path { path = ../.; name = "nixos-config-source"; });
 }

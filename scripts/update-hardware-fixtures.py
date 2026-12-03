@@ -32,8 +32,10 @@ def update(repo, check=False):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
+    parser.add_argument('--repo', type=Path, default=REPO,
+                        help='Checkout holding lib/hardware-identities-schema.json and config/hardware-fixtures')
     args = parser.parse_args()
     try:
-        update(REPO, args.check)
+        update(args.repo, args.check)
     except (OSError, ValueError) as error:
         parser.exit(1, f'{error}; run python3 scripts/update-hardware-fixtures.py\n')

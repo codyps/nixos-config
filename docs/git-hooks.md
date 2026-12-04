@@ -14,6 +14,13 @@ For a local override in one repository, run
 `git config --local hooks.allowClaudeCoAuthor true`. Remove the override with
 `git config --local --unset hooks.allowClaudeCoAuthor`.
 
+`hooks.allowClaudeCoAuthor` is read from every Git configuration scope, so a
+machine can allow the trailers everywhere through its global configuration, for
+example from Home Manager:
+`programs.git.settings.hooks.allowClaudeCoAuthor = true;`. The most specific
+scope wins: `git config --local hooks.allowClaudeCoAuthor false` restores the
+check in one repository.
+
 For a single commit, run `GIT_ALLOW_CLAUDE_COAUTHOR=1 git commit` with your
 usual options. The em-dash checks still apply.
 

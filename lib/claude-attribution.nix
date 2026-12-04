@@ -15,7 +15,7 @@ pkgs.writeShellScript "check-claude-attribution" ''
   ' < "$input") || exit 1
   if [ -n "$claude_attribution" ] &&
     [ "''${GIT_ALLOW_CLAUDE_COAUTHOR:-}" != 1 ] &&
-    [ "$(git config --local --type=bool --get hooks.allowClaudeCoAuthor)" != true ] &&
+    [ "$(git config --type=bool --get hooks.allowClaudeCoAuthor)" != true ] &&
     ! git grep --cached --quiet --basic-regexp \
       -e '^Please include Claude co-author trailers\.$' -- \
       ':(top,icase)AGENTS.md' ':(top,icase)CLAUDE.md' ':(top,glob,icase)README*' \

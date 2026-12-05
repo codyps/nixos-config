@@ -416,6 +416,42 @@ Authenticate AI providers within the new container. No existing Warbler
 account, provider credentials, or working files are copied. Manage Codex with
 `sys update-codex` and `sys restart-codex` as the guest user.
 
+DeepSeek Harness runs as the guest's lingering `deepseek-harness.service` user
+unit, using npm release `@deepseek-ai/dsh@0.2.2-rc.1` and upstream Node
+`24.15.0` through nix-ld (its native loader rejects the Nixpkgs Node build).
+Its first start downloads those releases; configuration and sessions persist
+in `/home/cody-ai/.dsh`.
+The WebUI is available at `https://crow.little-moth.ts.net/` through Tailscale
+Funnel on Crow, with a localhost socket proxy to `10.80.0.2:3080`. The harness
+binds only the private management address; no LAN firewall port is opened.
+The HTTPS endpoint is public and does not require Tailscale on the client;
+the harness's own login token is required. Funnel must be permitted for Crow
+in the tailnet policy. Other Tailscale Serve ports remain tailnet-only.
+Retrieve the authenticated launch URL privately using
+`ssh -p 2223 cody-ai@crow 'journalctl --user -u deepseek-harness -n 50 --no-pager'`.
+Open that URL, then configure your provider in the WebUI. Treat the URL's token
+as a credential. Restart with `systemctl --user restart deepseek-harness` in
+the guest. Changing the pinned npm release requires editing the guest service
+in `ai-container.nix` and rebuilding Crow.
+Startup applies a version-checked UI hotfix so an explicitly opened API-key
+dialog closes after a successful save. Upstream 0.2.2-rc.1 otherwise keeps
+prompting even though the key is stored. The fix changes only the npm UI bundle;
+credential storage and authentication checks are unchanged.
+
+DeepSeek account **Sign in** requires an HTTP loopback callback in this harness
+release; it does not work from the Funnel URL. For the initial account login,
+run this on the computer with your browser and leave it running:
+
+```sh
+ssh -N -p 2223 -L 127.0.0.1:3080:10.80.0.2:3080 cody-ai@crow
+```
+
+Retrieve the launch URL using the journal command above, replace
+`https://crow.little-moth.ts.net/` with `http://127.0.0.1:3080/`, preserving
+`?token=...`, and open it in that computer's browser. Complete **Sign in**
+there, then return to the Funnel URL. The account grant is saved in the same
+guest credential store, so the tunnel is only needed for account login.
+
 Rootless Docker runs as `cody-ai` through the lingering `docker.service` user
 unit. Shells and user services use `/run/user/1001/docker.sock`; images and
 volumes persist under `/home/cody-ai/.local/share/docker`. After rebuilding,

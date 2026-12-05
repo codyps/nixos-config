@@ -184,6 +184,26 @@ in
         { domain = "cody-ai"; item = "memlock"; type = "soft"; value = "16777216"; }
         { domain = "cody-ai"; item = "memlock"; type = "hard"; value = "16777216"; }
       ];
+      systemd.user.services.deepseek-harness = {
+        description = "DeepSeek Harness WebUI";
+        wantedBy = [ "default.target" ];
+        unitConfig.ConditionUser = "cody-ai";
+        path = [ pkgs.nodejs pkgs.git pkgs.bash pkgs.coreutils ];
+        environment = {
+          HOME = "/home/cody-ai";
+          DSH_HOME = "/home/cody-ai/.dsh";
+          PATH = lib.mkForce "/home/cody-ai/.local/bin:/home/cody-ai/.npm-global/bin:/home/cody-ai/.cargo/bin:/etc/profiles/per-user/cody-ai/bin:/run/current-system/sw/bin";
+        };
+        serviceConfig = {
+          WorkingDirectory = "/home/cody-ai";
+          # The native loader rejects Nixpkgs' Node build. Use the upstream
+          # Node binary through nix-ld; pin both npm packages across restarts.
+          ExecStart = "${pkgs.nodejs}/bin/npx --yes --package=node@24.15.0 --package=@deepseek-ai/dsh@0.2.2-rc.1 --call '${pkgs.python3}/bin/python3 ${./deepseek-harness-hotfix.py} && exec dsh web --no-open --host 10.80.0.2 --port 3080 --public-url https://crow.little-moth.ts.net/ --trusted-host crow.little-moth.ts.net'";
+          Restart = "on-failure";
+          RestartSec = 10;
+          UMask = "0077";
+        };
+      };
       programs.fuse.enable = true;
       virtualisation.docker.rootless = {
         enable = true;
@@ -296,6 +316,39 @@ in
   };
   # Advertise only the container, not the host or the rest of the private /24.
   services.tailscale.extraSetFlags = [ "--advertise-routes=10.80.0.2/32" ];
+
+  # Serve proxies localhost; bridge that listener to the guest's private link.
+  systemd.sockets.deepseek-harness-proxy = {
+    wantedBy = [ "sockets.target" ];
+    socketConfig.ListenStream = "127.0.0.1:3080";
+  };
+  systemd.services.deepseek-harness-proxy = {
+    requires = [ "container@crow-ai.service" ];
+    after = [ "container@crow-ai.service" "deepseek-harness-proxy.socket" ];
+    bindsTo = [ "deepseek-harness-proxy.socket" ];
+    serviceConfig = {
+      ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd 10.80.0.2:3080";
+      DynamicUser = true;
+      NoNewPrivileges = true;
+      PrivateTmp = true;
+      ProtectSystem = "strict";
+      ProtectHome = true;
+    };
+  };
+  systemd.services.deepseek-harness-tailscale = {
+    description = "DeepSeek Harness public HTTPS through Tailscale Funnel";
+    wantedBy = [ "multi-user.target" ];
+    wants = [ "tailscaled.service" "deepseek-harness-proxy.socket" ];
+    after = [ "tailscaled.service" "deepseek-harness-proxy.socket" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      Restart = "on-failure";
+      RestartSec = 10;
+      ExecStart = "${pkgs.tailscale}/bin/tailscale funnel --yes --bg --https=443 http://127.0.0.1:3080";
+      ExecStop = "${pkgs.tailscale}/bin/tailscale funnel --https=443 off";
+    };
+  };
 
   networking.firewall.interfaces.${config.services.tailscale.interfaceName}.allowedTCPPorts = [ 2223 ];
   networking.firewall.interfaces.wlp6s0.allowedTCPPorts = [ 2223 ];

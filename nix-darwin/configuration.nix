@@ -92,6 +92,7 @@ in
 
   # Lazy trees make `../.` a virtual store path that is never realised, leaving
   # a dangling link that breaks /etc activation. Force a real store copy.
-  # Downstream flakes set this to record their own tree instead.
-  environment.etc."nix/source-flake".source = lib.mkDefault (builtins.path { path = ../.; name = "nixos-config-source"; });
+  # Override nix-darwin's generated text source but allow downstream flakes
+  # to set their own source at normal module priority.
+  environment.etc."nix/source-flake".source = lib.mkOverride 90 (builtins.path { path = ../.; name = "nixos-config-source"; });
 }

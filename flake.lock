@@ -84,16 +84,16 @@
       "locked": {
         "lastModified": 1795790925,
         "narHash": "sha256-8d+UaXtf6f/lL5Bt+da+FeuOJnc2OTkDpfpHQ7SxLA8=",
-        "ref": "main",
+        "owner": "codyps",
+        "repo": "dedupit",
         "rev": "0abf8bee6c5c5e965a10bd55194e15237ea86879",
-        "revCount": 49,
-        "type": "git",
-        "url": "ssh://git@github.com/codyps/dedupit.git"
+        "type": "github"
       },
       "original": {
+        "owner": "codyps",
         "ref": "main",
-        "type": "git",
-        "url": "ssh://git@github.com/codyps/dedupit.git"
+        "repo": "dedupit",
+        "type": "github"
       }
     },
     "disko": {

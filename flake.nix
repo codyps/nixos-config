@@ -2,7 +2,7 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     dedupit = {
-      url = "git+ssh://git@github.com/codyps/dedupit.git?ref=main";
+      url = "github:codyps/dedupit/main";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     zpl.url = "github:codyps/zpl";

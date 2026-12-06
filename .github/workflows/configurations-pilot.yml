@@ -130,7 +130,17 @@ jobs:
           skipPush: true
 
       - name: Build target and measure resources
-        run: python3 scripts/configuration-pilot.py "$CONFIGURATION_TARGET"
+        env:
+          NEEDS_IMAGE_USER_NAMESPACE: ${{ matrix.runner == 'ubuntu-24.04' && (matrix.name == 'warbler' || matrix.name == 'actions-linux-image') }}
+        run: |
+          # The Actions Linux image runs systemd-repart in a rootless user
+          # namespace. Ubuntu's default AppArmor policy denies its UID map.
+          if [[ "$NEEDS_IMAGE_USER_NAMESPACE" == true && -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]]; then
+            previous=$(sysctl -n kernel.apparmor_restrict_unprivileged_userns)
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+            trap 'sudo sysctl -w "kernel.apparmor_restrict_unprivileged_userns=$previous"' EXIT
+          fi
+          python3 scripts/configuration-pilot.py "$CONFIGURATION_TARGET"
 
       - name: Publish target runtime closure
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (inputs.publish || (github.event_name == 'push' && inputs.ref == ''))

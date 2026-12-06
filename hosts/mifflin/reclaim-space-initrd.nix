@@ -3,6 +3,10 @@
 let
   root = config.fileSystems."/";
   uuidPrefix = "/dev/disk/by-uuid/";
+  hardwareAlias = lib.hasPrefix "/dev/disk/by-hardware/" root.device;
+  rootIdentity =
+    if hardwareAlias then lib.removePrefix "/dev/" root.device
+    else lib.removePrefix uuidPrefix root.device;
   swapDevices = map (swap: swap.device) config.swapDevices;
   deviceUnits = map (device: "${utils.escapeSystemdPath device}.device")
     ([ root.device ] ++ swapDevices);
@@ -14,8 +18,8 @@ in
 
   assertions = [
     {
-      assertion = root.fsType == "ext4" && lib.hasPrefix uuidPrefix root.device;
-      message = "Mifflin reclaim-space requires an ext4 root identified by filesystem UUID.";
+      assertion = root.fsType == "ext4" && (hardwareAlias || lib.hasPrefix uuidPrefix root.device);
+      message = "Mifflin reclaim-space requires an ext4 root identified by filesystem UUID or a provisioned hardware alias.";
     }
     {
       assertion = !root.autoResize;
@@ -66,7 +70,7 @@ in
         TimeoutStartSec = "infinity";
         StandardOutput = "journal+console";
         StandardError = "journal+console";
-        ExecStart = "/bin/bash ${./reclaim-space.sh} ${lib.escapeShellArgs ([ root.device (lib.removePrefix uuidPrefix root.device) ] ++ swapDevices)}";
+        ExecStart = "/bin/bash ${./reclaim-space.sh} ${lib.escapeShellArgs ([ root.device rootIdentity ] ++ swapDevices)}";
       };
     };
   };

@@ -7,14 +7,28 @@ fail() {
   exit 1
 }
 
-[[ $# -ge 2 ]] || fail 'Expected root device, filesystem UUID, and optional swap devices.'
+[[ $# -ge 2 ]] || fail 'Expected root device, filesystem UUID or hardware alias, and optional swap devices.'
 root_device=$1
-expected_uuid=$2
+root_identity=$2
 shift 2
 
 [[ -b "$root_device" ]] || fail "Not a block device: $root_device"
 [[ $(blkid -p -s TYPE -o value "$root_device") == ext4 ]] || fail 'Root is not ext4.'
-[[ $(blkid -p -s UUID -o value "$root_device") == "$expected_uuid" ]] || fail 'Root UUID does not match.'
+root_uuid=$(blkid -p -s UUID -o value "$root_device") || fail 'Cannot read root UUID.'
+if [[ $root_identity == disk/by-hardware/* ]]; then
+  # Check the same UUID-to-alias map that initrd udev uses to create the link.
+  mapping="/etc/nixos-hardware/devices/$root_uuid"
+  [[ $root_device == "/dev/$root_identity" && -r $mapping ]] ||
+    fail 'Root hardware alias is not provisioned for this UUID.'
+  awk -F '[= ]+' -v alias="$root_identity" '
+    $1 == "HARDWARE_LINKS" {
+      for (i = 2; i <= NF; i++) if ($i == alias) found = 1
+    }
+    END { exit !found }
+  ' "$mapping" || fail 'Root hardware alias is not provisioned for this UUID.'
+else
+  [[ $root_uuid == "$root_identity" ]] || fail 'Root UUID does not match.'
+fi
 
 # Compare device numbers, not mount source names: mounts can use other aliases.
 device_number=$(lsblk -dnro MAJ:MIN "$root_device")

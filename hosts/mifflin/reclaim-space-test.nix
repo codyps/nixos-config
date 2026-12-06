@@ -104,12 +104,23 @@ pkgs.testers.runNixOSTest {
         machine.succeed("! grep -qx disk.shrink /run/reclaim-rpc.log")
         machine.succeed("rm /run/reclaim-fsck-error")
 
-    with subtest("free blocks are zeroed and live files are preserved"):
+    with subtest("a hardware alias must be provisioned for the root UUID"):
+        alias = "disk/by-hardware/test-root"
+        alias_command = f"test-reclaim-space /dev/{alias} {alias} /dev/vdc"
+        mapping = "/etc/nixos-hardware/devices/${rootUUID}"
+        machine.succeed(f"mkdir -p /dev/disk/by-hardware /etc/nixos-hardware/devices; ln -s /dev/vdb /dev/{alias}")
+        machine.fail(alias_command)
+        machine.succeed(f"echo HARDWARE_LINKS={alias}-other > {mapping}")
+        machine.fail(alias_command)
+        assert disk_hash() == before
+        machine.succeed(f"echo 'HARDWARE_LINKS={alias}-other {alias}' > {mapping}")
+
+    with subtest("free blocks are zeroed through the provisioned alias and live files are preserved"):
         result = machine.succeed("zerofree -nv /dev/vdb 2>/dev/null").strip()
         match = re.search(r"(\d+)/(\d+)/(\d+)", result)
         assert match is not None and int(match.group(1)) > 0
         machine.succeed("rm /run/reclaim-rpc.log")
-        machine.succeed(command)
+        machine.succeed(alias_command)
         assert machine.succeed("cat /run/reclaim-rpc.log").splitlines() == ["disk.wiper.enable", "disk.shrink"]
         result = machine.succeed("zerofree -nv /dev/vdb 2>/dev/null").strip()
         match = re.search(r"(\d+)/(\d+)/(\d+)", result)

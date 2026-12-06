@@ -124,15 +124,19 @@ jobs:
           input=$(nix eval --raw .#lib.hardwareIdentities.inputPath)
           python3 scripts/hardware-identities.py --verify-fixtures "$input"
       - name: Install Cachix from the Intel Darwin pin
+        id: intel-cachix
         if: vars.CACHIX_CACHE != '' && matrix.system == 'x86_64-darwin'
         run: |
-          nix build --inputs-from . --no-update-lock-file --out-link "$RUNNER_TEMP/intel-cachix" nixpkgs-darwin#cachix
-          echo "$RUNNER_TEMP/intel-cachix/bin" >> "$GITHUB_PATH"
+          cachix=$(nix build --inputs-from . --no-update-lock-file --no-link --print-out-paths 'nixpkgs-darwin#cachix^bin')
+          "$cachix/bin/cachix" --version
+          echo "executable=$cachix/bin/cachix" >> "$GITHUB_OUTPUT"
+          echo "$cachix/bin" >> "$GITHUB_PATH"
       - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
         if: vars.CACHIX_CACHE != ''
         with:
           name: ${{ vars.CACHIX_CACHE }}
           skipPush: true
+          cachixBin: ${{ steps.intel-cachix.outputs.executable }}
 
       - name: Build target and measure resources
         env:

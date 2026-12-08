@@ -30,9 +30,9 @@ inventory. Pulling source changes needs no separate provisioning or lock refresh
 ## One-time provisioning on a NixOS target
 
 Before the first installation or activation, provision the target's inventory.
-The helper decrypts only `secrets/hardware/HOST.json` on that host, using its
-existing Ed25519 SSH host identity as an age key. The encrypted file and schema
-are part of the helper's build; no plaintext inventory is needed on a controller.
+The helper decrypts only `secrets/hardware/HOST.json` on that host. The encrypted
+file and schema are part of the helper's build, so a controller can build without
+plaintext inventory.
 Build and run it on the target:
 
 ```sh
@@ -40,10 +40,21 @@ nix build .#nixosConfigurations.ward.config.system.build.hardwareProvisioner
 sudo ./result/bin/hardware-runtime provision
 ```
 
-Replace `ward` with the host. Its host identity must already be an authorized
-recipient of its encrypted file. The helper uses the SSH key paths configured
-for SOPS, or the Ed25519 OpenSSH host key paths when SOPS is not configured.
-Key conversion happens locally; keys and decrypted values are never logged.
+Replace `ward` with the host. Provisioning needs an identity authorized for
+that host's encrypted file. For a hybrid identity, generate a dedicated key
+with `age-keygen -pq` and install it in a root-owned `0600` file on persistent
+storage. Set `sops.age.keyFile` to its absolute target path on a host using
+sops-nix. The provisioner defaults to that path, and hosts can also set it
+directly with `services.hardwareIdentities.ageKeyFile`. Install the key and
+updated helper before switching that host's inventory to hybrid recipients.
+
+During rollout the helper also derives age identities from the configured SOPS
+SSH key paths, falling back to the Ed25519 OpenSSH host key paths when the SOPS
+list is empty. An explicit `SOPS_AGE_KEY_FILE` overrides the configured age
+file. With `--root /mnt`, configured paths are relative to `/mnt`, while an
+explicit environment override is resolved on the running installer. Use that
+override for a key on trusted installer media during pre-Disko provisioning.
+Key conversion and decryption happen locally.
 
 For recovery or a fresh installer without the target's host key, use an
 administrator SOPS identity, or supply `--inventory /PRIVATE/host.json`.

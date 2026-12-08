@@ -155,8 +155,14 @@ def device_links(manifest, values, schema, device_root):
 
 
 def decryption_environment(manifest, root=Path('/')):
-    """Derive age identities locally; never log private keys or tool output."""
+    """Load local age identities without logging private keys or tool output."""
     environment = os.environ.copy()
+    age_key_file = manifest.get('ageKeyFile')
+    if age_key_file and 'SOPS_AGE_KEY_FILE' not in environment:
+        path = root / age_key_file.lstrip('/')
+        if path.is_file():
+            environment['SOPS_AGE_KEY_FILE'] = str(path)
+
     keys = []
     for name in manifest.get('sshKeyPaths', []):
         path = root / name.lstrip('/')

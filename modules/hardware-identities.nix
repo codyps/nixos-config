@@ -10,7 +10,7 @@ let
   templates = lib.mapAttrs (name: value: pkgs.writeText "hardware-${baseNameOf name}" value.text) cfg.templates;
   manifest = pkgs.writeText "hardware-runtime.json" (builtins.toJSON {
     inherit host templates;
-    inherit (cfg) stateDirectory allowFixtures;
+    inherit (cfg) stateDirectory allowFixtures ageKeyFile;
     schema = cfg.schemaFile;
     fixtures = cfg.fixturesFile;
     encryptedInventory = cfg.secretsDirectory + "/${host}.json";
@@ -60,6 +60,11 @@ in
     schemaFile = lib.mkOption { type = lib.types.path; default = ../lib/hardware-identities-schema.json; };
     fixturesFile = lib.mkOption { type = lib.types.path; default = ../config/hardware-fixtures/hardware-identities.json; };
     secretsDirectory = lib.mkOption { type = lib.types.path; default = ../secrets/hardware; };
+    ageKeyFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = lib.attrByPath [ "sops" "age" "keyFile" ] null config;
+      description = "Absolute path on the target to the local age identity file for hardware provisioning.";
+    };
     allowFixtures = lib.mkOption { type = lib.types.bool; default = false; internal = true; };
     templates = lib.mkOption {
       default = { };
@@ -74,6 +79,7 @@ in
   config = lib.optionalAttrs isNixos (lib.mkIf cfg.enable (lib.mkMerge [{
     assertions = [
       { assertion = config.boot.loader.supportsInitrdSecrets; message = "Local hardware provisioning requires a bootloader with initrd append support."; }
+      { assertion = cfg.ageKeyFile == null || lib.hasPrefix "/" cfg.ageKeyFile; message = "The hardware provisioning age identity file must use an absolute target path."; }
     ];
     programs.adminCommands.commands = {
       hardware-provision = [ run "provision" ];

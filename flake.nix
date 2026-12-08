@@ -255,7 +255,10 @@
                 python3 ${./scripts/test-java-ca-trust.py}
                 touch "$out"
               '';
-            hardware-identities = pkgs.runCommand "test-hardware-identities" { nativeBuildInputs = [ pkgs.python3 pkgs.git ]; } ''
+            hardware-identities = pkgs.runCommand "test-hardware-identities"
+              {
+                nativeBuildInputs = [ pkgs.python3 pkgs.git pkgs.age pkgs.sops pkgs.openssh pkgs.ssh-to-age ];
+              } ''
               cp ${./scripts/hardware-identities.py} hardware-identities.py
               cp ${./scripts/test-hardware-identities.py} test-hardware-identities.py
               cp ${./scripts/update-hardware-fixtures.py} update-hardware-fixtures.py

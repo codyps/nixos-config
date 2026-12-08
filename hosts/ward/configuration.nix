@@ -129,6 +129,7 @@ in
   sops.age.sshKeyPaths = [
     "/persist/etc/ssh/ssh_host_ed25519_key"
   ];
+  services.hardwareIdentities.ageKeyFile = "/persist/etc/sops/ward-hardware-age.txt";
 
   sops.secrets."cloudflare-api-key-einic-org-dns" = {
     sopsFile = ./secrets.yaml;

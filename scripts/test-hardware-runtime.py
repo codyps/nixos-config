@@ -4,6 +4,7 @@ import copy
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 import tempfile
@@ -259,6 +260,45 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(run.call_args_list[1].args[0], ['sops', '--decrypt', self.manifest['encryptedInventory']])
         self.assertIn('private-age-test-placeholder', run.call_args_list[1].kwargs['env']['SOPS_AGE_KEY'])
         self.assertEqual(json.loads((self.state / 'input/hardware-identities.json').read_text()), self.values)
+
+    @unittest.skipUnless(all(shutil.which(tool) for tool in
+                             ('age-keygen', 'sops', 'ssh-keygen', 'ssh-to-age')),
+                         'requires age, SOPS, OpenSSH and ssh-to-age')
+    def test_provisions_hybrid_and_legacy_inventories_during_rollout(self):
+        key_directory = self.root / 'persist/keys'
+        key_directory.mkdir(parents=True)
+        hybrid_key = key_directory / 'age.txt'
+        ssh_key = key_directory / 'ssh_host_ed25519_key'
+        self.manifest.update(
+            ageKeyFile='/persist/keys/age.txt',
+            sshKeyPaths=['/persist/keys/ssh_host_ed25519_key'],
+            encryptedInventory=str(self.root / 'encrypted.json'),
+        )
+        subprocess.run(['age-keygen', '-pq', '-o', str(hybrid_key)], check=True, capture_output=True)
+        subprocess.run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-f', str(ssh_key)],
+                       check=True, capture_output=True)
+        hybrid_recipient = subprocess.check_output(['age-keygen', '-y', str(hybrid_key)], text=True).strip()
+        ssh_recipient = subprocess.check_output(['ssh-to-age', '-i', str(ssh_key) + '.pub'], text=True).strip()
+        self.assertTrue(hybrid_recipient.startswith('age1pq1'))
+
+        clean_env = {name: value for name, value in os.environ.items() if not name.startswith('SOPS_')}
+        clean_env['XDG_CONFIG_HOME'] = str(self.root / 'config')
+        for recipient in (hybrid_recipient, ssh_recipient):
+            encrypted = subprocess.check_output(
+                ['sops', '--encrypt', '--age', recipient, str(self.source)],
+                cwd=self.root, env=clean_env,
+            )
+            Path(self.manifest['encryptedInventory']).write_bytes(encrypted)
+            with patch.dict(os.environ, clean_env, clear=True):
+                runtime.provision(self.manifest, self.state, device_root=self.devices, root=self.root)
+            self.assertEqual(json.loads((self.state / 'input/hardware-identities.json').read_text()), self.values)
+
+    def test_explicit_age_key_file_takes_precedence_over_target_key_file(self):
+        (self.root / 'age.txt').touch()
+        self.manifest['ageKeyFile'] = '/age.txt'
+        with patch.dict(os.environ, {'SOPS_AGE_KEY_FILE': '/installer/recovery.txt'}, clear=True):
+            environment = runtime.decryption_environment(self.manifest, self.root)
+        self.assertEqual(environment['SOPS_AGE_KEY_FILE'], '/installer/recovery.txt')
 
     def test_bad_host_key_does_not_change_existing_state_or_log_private_output(self):
         self.provision()

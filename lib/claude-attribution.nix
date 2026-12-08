@@ -12,6 +12,7 @@ pkgs.writeShellScript "check-claude-attribution" ''
         print FNR ": " $0
       }
     }
+    /generated[[:space:]]+with.*claude[[:space:]]+code/ { print FNR ": " $0 }
   ' < "$input") || exit 1
   if [ -n "$claude_attribution" ] &&
     [ "''${GIT_ALLOW_CLAUDE_COAUTHOR:-}" != 1 ] &&
@@ -29,9 +30,9 @@ pkgs.writeShellScript "check-claude-attribution" ''
       subject="pull request description"
       prefix="$command"
     fi
-    echo "$prefix: Claude co-author attribution requires repository opt-in:" >&2
+    echo "$prefix: Claude attribution requires repository opt-in:" >&2
     printf '%s\n' "$claude_attribution" >&2
-    echo "Remove the listed Co-authored-by lines from the $subject and rerun $command." >&2
+    echo "Remove the listed Co-authored-by lines and 'Generated with Claude Code' footers from the $subject and rerun $command." >&2
     echo "Enable Claude co-author attribution only when the repository's documentation explicitly requests it." >&2
     echo "For a documented opt-in, use the exact line 'Please include Claude co-author trailers.'" >&2
     echo "If the repository explicitly requests attribution, use either override:" >&2

@@ -10,7 +10,7 @@ let
   direnvHooks = import ../lib/direnv.nix { inherit pkgs; };
 in
 {
-  imports = [ ./ca-trust.nix ./git-emdash-hook.nix ./codex-config.nix ./gpg-agent-forwarding.nix ];
+  imports = [ ./ca-trust.nix ./git-emdash-hook.nix ./codex-config.nix ./gpg-agent-forwarding.nix ./zsh-agent-compat.nix ];
 
   # This value determines the Home Manager release that your configuration is
   # compatible with. This helps avoid breakage when a new Home Manager release

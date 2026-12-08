@@ -3,7 +3,9 @@
 Home Manager configures a global `pre-commit` hook for staged changes and a
 `commit-msg` hook for commit messages. The message hook rejects Claude
 `Co-authored-by` lines by default, including variant display names using
-`noreply@anthropic.com`.
+`noreply@anthropic.com`, and `Generated with Claude Code` attribution
+footers. One opt-in, repository setting, and set of overrides covers both
+forms.
 
 To opt in as a repository policy, include the exact standalone line
 `Please include Claude co-author trailers.` in a root `AGENTS.md`, `CLAUDE.md`,
@@ -31,8 +33,9 @@ The Nix-installed `gh` also checks GitHub pull request descriptions. Run from
 the target checkout and provide the final text explicitly, for example
 `gh pr create --title "Fix the parser" --body-file pr.md` or
 `gh pr edit 123 --body-file pr.md`. Inline `--body` and stdin via
-`--body-file -` also work. The same documentation opt-in, repository setting,
-and `GIT_ALLOW_CLAUDE_COAUTHOR=1` override apply.
+`--body-file -` also work. Claude `Co-authored-by` trailers and `Generated
+with Claude Code` footers are rejected. The same documentation opt-in,
+repository setting, and `GIT_ALLOW_CLAUDE_COAUTHOR=1` override apply.
 
 For creation and body edits, supply the complete description before invoking
 `gh`. The wrapper disables prompts and rejects options that generate or edit

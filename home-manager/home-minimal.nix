@@ -10,7 +10,7 @@ let
   direnvHooks = import ../lib/direnv.nix { inherit pkgs; };
 in
 {
-  imports = [ ./ca-trust.nix ./git-emdash-hook.nix ./atuin.nix ./codex-config.nix ./gpg-agent-forwarding.nix ];
+  imports = [ ./ca-trust.nix ./git-emdash-hook.nix ./atuin.nix ./codex-config.nix ./gpg-agent-forwarding.nix ./zsh-agent-compat.nix ];
 
   # This value determines the Home Manager release that your configuration is
   # compatible with. This helps avoid breakage when a new Home Manager release
@@ -51,10 +51,6 @@ in
     '';
 
     loginExtra = ''
-      if [ -n "$CLAUDECODE" ]; then
-        # claude loves using "echo ===" as a seperator, but zsh tries to expand it and returns errors
-        unsetopt equals
-      fi
       if [ -n "$CLAUDECODE" ] && command -v direnv >/dev/null 2>&1; then
         ${direnvHooks.zshHook}
         eval "$(DIRENV_LOG_FORMAT= ${pkgs.direnv}/bin/direnv export zsh)"

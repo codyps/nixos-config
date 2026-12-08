@@ -3,7 +3,8 @@
 # Global git hooks that reject em-dashes (U+2014, "—") in commit messages and
 # in staged commit content, and point out where they are. Set GIT_ALLOW_EMDASH=1
 # to bypass for a single commit.
-# The commit-msg hook also checks Claude co-author attribution.
+# The commit-msg hook also checks Claude attribution: co-author trailers and
+# "Generated with Claude Code" footers.
 #
 # NOTE: git only honours a single core.hooksPath, so this takes over global hook
 # dispatch. Per-repo hooks in .git/hooks are ignored while this is active.

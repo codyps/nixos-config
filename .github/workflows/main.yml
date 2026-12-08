@@ -17,7 +17,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v27
+      - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7 # v31
       - run: nix flake update
       - name: Refresh synthetic hardware fixtures
         run: python3 scripts/update-hardware-fixtures.py
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.build.outputs.ref }}
-      - uses: cachix/install-nix-action@v27
+      - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7 # v31
       - name: Refresh tracked package hashes
         run: python3 scripts/update-tracked-packages.py --system aarch64-darwin
       - uses: stefanzweifel/git-auto-commit-action@v5
@@ -85,7 +85,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.hash_aarch64_darwin.outputs.ref }}
-      - uses: cachix/install-nix-action@v27
+      - uses: cachix/install-nix-action@b85815f71a6de0ddee80b8a80a98d43f4bcc66c7 # v31
       - name: Refresh tracked package hashes
         run: python3 scripts/update-tracked-packages.py --system x86_64-darwin --mark-version
       - uses: stefanzweifel/git-auto-commit-action@v5

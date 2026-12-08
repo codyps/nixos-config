@@ -36,7 +36,9 @@ let
     };
   };
   aiBubblewrap = pkgs.callPackage ../../nixos-modules/ai-container/ai-bubblewrap.nix { };
-  codingTools = with pkgs; [ git gh gcc gnumake cmake pkg-config unzip zip aiBubblewrap bazelisk (writeShellScriptBin "bazel" ''exec ${bazelisk}/bin/bazelisk "$@"'') rustup mbx nodejs bun uv pnpm vitePlus python3 ripgrep jq ];
+  # Wrap bazelisk so its bundled Go `sha256sum` helper cannot shadow GNU
+  # coreutils in this account's profile; see ai-container/default.nix.
+  codingTools = with pkgs; [ git gh gcc gnumake cmake pkg-config unzip zip aiBubblewrap (writeShellScriptBin "bazelisk" ''exec ${bazelisk}/bin/bazelisk "$@"'') (writeShellScriptBin "bazel" ''exec ${bazelisk}/bin/bazelisk "$@"'') rustup mbx nodejs bun uv pnpm vitePlus python3 ripgrep jq ];
   localBinPaths = map (path: "${home}/${path}") [
     ".local/share/mbx/bin"
     ".local/share/python-default/bin"

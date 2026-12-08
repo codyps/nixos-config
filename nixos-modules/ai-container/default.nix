@@ -153,7 +153,13 @@ in
     gnumake
     cmake
     (pkgs.callPackage ./ai-bubblewrap.nix { })
-    bazelisk
+    # Expose bazelisk through wrappers only. The package also installs a Go
+    # `sha256sum` release helper in its bin directory; linked directly it wins
+    # the profile collision against coreutils (which is priority 10) and
+    # replaces GNU sha256sum with one that cannot read stdin or take options.
+    # Remote installers such as T3 Code's `sha256sum < archive` then fail with
+    # a checksum mismatch.
+    (writeShellScriptBin "bazelisk" ''exec ${bazelisk}/bin/bazelisk "$@"'')
     (writeShellScriptBin "bazel" ''exec ${bazelisk}/bin/bazelisk "$@"'')
     pkg-config
     rustup

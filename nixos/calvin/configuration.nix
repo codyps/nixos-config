@@ -21,11 +21,12 @@ in
       dates = "weekly";
       options = "--delete-older-than 30d";
     };
+    # This system is flake-only; keep the legacy nixos-config entry without
+    # naming the root channels profile that the flake never creates.
     nixPath =
       [
-        "nixpkgs=/nix/var/nix/profiles/per-user/root/channels/nixos"
+        "nixpkgs=flake:nixpkgs"
         "nixos-config=/persist/etc/nixos/configuration.nix"
-        "/nix/var/nix/profiles/per-user/root/channels"
       ];
   };
 

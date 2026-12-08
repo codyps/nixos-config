@@ -116,6 +116,13 @@ in
   services.dbus.enable = true;
   programs.nix-ld.enable = true;
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
+  # This is a flake-only container, so do not create channel state or add the
+  # absent root channels profile to NIX_PATH; Nix warns about it on every
+  # lookup (for example under `nix run`). Login shells get NIX_PATH from
+  # nix.nixPath, which overrides nix.conf; non-login commands and the daemon
+  # use the same entry from nix.conf.
+  nix.channel.enable = false;
+  nix.nixPath = [ "nixpkgs=${config.nixpkgs.flake.source}" ];
   # Containers do not inherit nixosSystem's nixpkgs registry/NIX_PATH pin.
   # Make both nix-shell -p and nixpkgs# references use our existing sources.
   nixpkgs.flake.source = builtins.path { path = pkgs.path; name = "source"; };

@@ -8,6 +8,7 @@ in
     (modulesPath + "/profiles/minimal.nix")
     (modulesPath + "/profiles/qemu-guest.nix")
     (modulesPath + "/image/repart.nix")
+    ./no-channels.nix
   ];
 
   networking.hostName = rootLabel;

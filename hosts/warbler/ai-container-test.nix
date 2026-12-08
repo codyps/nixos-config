@@ -174,6 +174,10 @@ pkgs.testers.runNixOSTest {
     assert client.succeed(ssh + "/bin/cat /etc/hostname").strip() == "warbler-ai"
     # Legacy and flake commands resolve the system's pinned nixpkgs without channels.
     assert client.succeed(ssh + "nix-instantiate --find-file nixpkgs").strip() == "${builtins.path { path = pkgs.path; name = "source"; }}"
+    # Login shells get NIX_PATH from /etc/profile. It must not name the absent
+    # channels profile, which makes every Nix command warn.
+    assert "channels" not in client.succeed(ssh + shlex.quote("bash -lc 'printf %s \"$NIX_PATH\"'"))
+    assert client.succeed(ssh + shlex.quote("bash -lc 'nix-instantiate --find-file nixpkgs'")).strip() == "${builtins.path { path = pkgs.path; name = "source"; }}"
     assert client.succeed(ssh + shlex.quote("nix-shell -p hello --run hello")).strip() == "Hello, world!"
     assert client.succeed(ssh + "nix eval --offline --raw nixpkgs#hello.outPath").strip() == "${pkgs.hello}"
     # Bash loads both hooks; Atuin records and retrieves history via its user daemon.

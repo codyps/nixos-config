@@ -181,7 +181,12 @@
       nixpkgsConfig = mkNixpkgsConfig nixpkgs;
       nixpkgsDarwinConfig = mkNixpkgsConfig nixpkgs-darwin;
       nixosSystem = args: withCommonModules nixpkgs.lib.nixosSystem (args // {
-        modules = [ ./nixos-modules/ca-trust.nix ./nixos-modules/gpg-agent-forwarding.nix ./nixos-modules/btrfs-balance.nix ] ++ args.modules;
+        modules = [
+          ./nixos-modules/ca-trust.nix
+          ./nixos-modules/gpg-agent-forwarding.nix
+          ./nixos-modules/btrfs-balance.nix
+          ./nixos-modules/no-channels.nix
+        ] ++ args.modules;
       });
       x86_64DarwinHomeModule = {
         # Legacy nix-shell/nix-build imports consult this file. Flake imports

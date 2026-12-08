@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, lib, options, pkgs, ... }:
 
 let
   cache-home =
@@ -7,6 +7,9 @@ let
     else
       ".cache"
   ;
+  # Home Manager releases without launchd.agents.<name>.waitForNixStore
+  # (release-26.05, used by u3) always start agents through /bin/sh.
+  hasAgentLauncher = (options.launchd.agents.type.getSubOptions [ ]) ? waitForNixStore;
 in
 {
   programs.atuin = {
@@ -60,6 +63,11 @@ in
         RunAtLoad = true;
         KeepAlive = true;
       };
+    } // lib.optionalAttrs hasAgentLauncher {
+      # Start through a launcher named "atuin-daemon" rather than /bin/sh, so
+      # Login Items shows that name. If launchd runs it before the Nix store
+      # is mounted, KeepAlive retries it until the store is there.
+      waitForNixStore = false;
     };
   };
 }

@@ -152,7 +152,9 @@ stdenv.mkDerivation (finalAttrs: {
     runHook preBuild
 
     cd ./packages/cli
-    bun --bun ./script/build.ts --single --skip-install
+    # rg comes from nixpkgs on the wrapper's PATH; bundling it would
+    # download a release from GitHub.
+    bun --bun ./script/build.ts --single --skip-install --skip-ripgrep
     bun --bun ./script/schema.ts cli.json
     bun --bun ../schema/script/config-schema.ts config.json
 

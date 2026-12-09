@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import threading
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "nixpkgs/tracked-packages.json"
@@ -20,16 +21,29 @@ FAKE_HASH = "sha256-" + "A" * 43 + "="
 
 
 def run(command):
-    return subprocess.run(
+    # Stream stderr as it arrives so CI logs show which build is running,
+    # while keeping a copy for the hash-mismatch parsing below.
+    process = subprocess.Popen(
         command, cwd=ROOT, text=True, stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
+    )
+    stdout = []
+    reader = threading.Thread(target=lambda: stdout.append(process.stdout.read()))
+    reader.start()
+    stderr = []
+    for line in process.stderr:
+        sys.stderr.write(line)
+        sys.stderr.flush()
+        stderr.append(line)
+    reader.join()
+    process.wait()
+    return subprocess.CompletedProcess(
+        command, process.returncode, "".join(stdout), "".join(stderr),
     )
 
 
 def nix(*args):
-    result = run(["nix", *args])
-    sys.stderr.write(result.stderr)
-    return result
+    return run(["nix", *args])
 
 
 def native_system():
@@ -82,7 +96,6 @@ def update_version(name, package):
         command.append("--src-only")
     command.append(name)
     result = run(command)
-    sys.stderr.write(result.stderr)
     if result.returncode:
         raise RuntimeError(f"nix-update failed for {name}")
     sys.stdout.write(result.stdout)

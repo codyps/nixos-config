@@ -198,7 +198,9 @@
         '';
       };
     in
-    flake-utils.lib.eachDefaultSystem
+    # flake-utils dropped x86_64-darwin from its default systems (Dec 2026);
+    # it is still built here from nixpkgs-darwin.
+    flake-utils.lib.eachSystem [ "aarch64-darwin" "aarch64-linux" "x86_64-darwin" "x86_64-linux" ]
       (system:
         let
           nixpkgsSource = if system == "x86_64-darwin" then nixpkgs-darwin else nixpkgs;

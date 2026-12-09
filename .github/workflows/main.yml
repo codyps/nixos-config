@@ -68,6 +68,10 @@ jobs:
         with:
           commit_message: Refresh tracked package hashes for aarch64-darwin
           file_pattern: nixpkgs/opencode-hashes.json
+          # The job checks out a commit, so push that detached HEAD to the
+          # branch the workflow runs on.
+          branch: ${{ github.ref_name }}
+          skip_checkout: true
       - name: Record current commit
         id: current
         run: echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -93,6 +97,10 @@ jobs:
         with:
           commit_message: Refresh tracked package hashes for x86_64-darwin
           file_pattern: nixpkgs/opencode-hashes.json
+          # The job checks out a commit, so push that detached HEAD to the
+          # branch the workflow runs on.
+          branch: ${{ github.ref_name }}
+          skip_checkout: true
       - name: Record current commit
         id: current
         run: echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"

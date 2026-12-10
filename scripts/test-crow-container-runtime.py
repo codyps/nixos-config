@@ -135,7 +135,8 @@ class CrowContainerReloadTests(unittest.TestCase):
     def expected_tokens(self, text):
         match = re.search(r"printf '%s\\n' (.*?)\s*\|", text, re.S)
         self.assertIsNotNone(match)
-        return re.findall(r"'([^']*)'", match.group(1))
+        # escapeShellArgs quotes arguments only when they need it.
+        return [token.strip("'") for token in match.group(1).split()]
 
     def run_reload(self, helper_argv):
         """Run the reload with mocked binaries against a boundary helper."""
@@ -174,7 +175,12 @@ class CrowContainerReloadTests(unittest.TestCase):
             registration.write_text("registration-fixture\n")
             seed_root = directory / "seed-root"
             seed_root.mkdir()
-            helper = subprocess.Popen(["sleep", "30"] + helper_argv)
+            # The helper keeps the boundary tokens in its own argv (a plain
+            # exec of sleep would replace them), exactly like nspawn does.
+            helper_bin = directory / "boundary-helper"
+            helper_bin.write_text("#!/bin/sh\nsleep 30\n")
+            helper_bin.chmod(0o755)
+            helper = subprocess.Popen([str(helper_bin)] + helper_argv)
             try:
                 script = directory / "reload"
                 script.write_text(
@@ -197,7 +203,8 @@ class CrowContainerReloadTests(unittest.TestCase):
                 for name, log in logs.items()
                 if log.exists()
             }
-            return result, entries, seed_root
+            leftovers = list(seed_root.iterdir()) if seed_root.exists() else None
+            return result, entries, leftovers
 
     def test_reload_refuses_changed_boundary(self):
         result, entries, _ = self.run_reload(["--bind=/rewired-boundary"])
@@ -209,7 +216,7 @@ class CrowContainerReloadTests(unittest.TestCase):
 
     def test_reload_seeds_registers_and_activates_in_place(self):
         tokens = self.expected_tokens(RELOAD.read_text())
-        result, entries, seed_root = self.run_reload(tokens)
+        result, entries, leftovers = self.run_reload(tokens)
         self.assertEqual(result.returncode, 0, result.stderr)
 
         seeds = entries.get("nspawn", [])
@@ -224,7 +231,7 @@ class CrowContainerReloadTests(unittest.TestCase):
         self.assertIn("/run/crow-private-nix", seed_call)
         self.assertIn("/run/crow-nix-closure/store-paths", seed_call)
         # The throwaway seed root is cleaned up whether or not nspawn ran.
-        self.assertEqual(list(seed_root.iterdir()), [])
+        self.assertEqual(leftovers, [])
 
         runs = entries.get("systemd-run", [])
         self.assertEqual(len(runs), 2)

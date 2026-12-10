@@ -257,8 +257,8 @@ SSH-backed file tools can return.
 A second OpenCode server runs entirely inside `crow-ai` as `cody-ai`,
 listening on the private container link at `10.80.0.2:49375`. Everything
 it does happens in the container by construction; the sandbox plugin is
-not loaded there. Cody's OpenCode plugins do load there: Crow's
-`/home/cody/.config/opencode/plugins` is bind-mounted read-only at
+not loaded there. Cody's OpenCode plugins do load there: the plugin source
+checkout at `/home/cody/p/opencode-plugins` is bind-mounted read-only at
 `/run/opencode-plugins`, and `cody-ai`'s own
 `~/.config/opencode/opencode.json` lists them; it is seeded by guest
 activation if missing, then editable, and deliberately outside the

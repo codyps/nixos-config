@@ -187,6 +187,11 @@ assert c.systemd.services ? crow-ai-opencode-secrets;
 assert c.systemd.services.crow-ai-opencode-secrets.before == [ "container@crow-ai.service" ];
 assert c.containers.crow-ai.bindMounts."/run/opencode-secrets".hostPath == "/var/lib/crow-ai/opencode-secrets";
 assert c.containers.crow-ai.bindMounts."/run/opencode-secrets".isReadOnly;
+# Mount the plugin checkout, not ~/.config/opencode/plugins: that path is a
+# farm of absolute symlinks into the checkout, and the targets do not exist
+# inside the guest, so OpenCode cannot load any plugin.
+assert c.containers.crow-ai.bindMounts."/run/opencode-plugins".hostPath == "/home/cody/p/opencode-plugins";
+assert c.containers.crow-ai.bindMounts."/run/opencode-plugins".isReadOnly;
 assert lib.hasInfix "10.80.0.2:49375" c.systemd.services.opencode-container-tailscale-https.serviceConfig.ExecStart;
 assert lib.hasInfix "--https=8444" c.systemd.services.opencode-container-tailscale-https.serviceConfig.ExecStart;
 # sys opencode-pair mints links through the running servers' pairing API;

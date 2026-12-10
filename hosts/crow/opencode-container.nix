@@ -3,12 +3,12 @@
 # The host server (services.opencode in configuration.nix) stays untouched,
 # including its optional per-project sandbox plugin. This server runs in
 # the guest as cody-ai, so everything it does happens inside the container
-# by construction. Cody's plugins from /home/cody/.config/opencode/plugins
-# are bind-mounted read-only at /run/opencode-plugins and listed in
-# cody-ai's own editable user config, seeded below; nothing plugin-related
-# is baked into the managed /etc settings, and the sandbox plugin is not
-# loaded here. It listens on the private
-# container link at 10.80.0.2:49375 and is exposed as
+# by construction. Cody's plugins from the source checkout at
+# /home/cody/p/opencode-plugins are bind-mounted read-only at
+# /run/opencode-plugins and listed in cody-ai's own editable user config,
+# seeded below; nothing plugin-related is baked into the managed /etc
+# settings, and the sandbox plugin is not loaded here. It listens on the
+# private container link at 10.80.0.2:49375 and is exposed as
 # https://crow.little-moth.ts.net:8444 through a Tailscale Serve relay on
 # the host. Tailnet clients can also reach http://10.80.0.2:49375
 # directly via the advertised 10.80.0.2/32 route. The password is the
@@ -162,8 +162,16 @@ in
   # Live plugin sources, shared with the host server's user config: edits
   # as cody on Crow apply after restarting the guest daemon. Like the
   # secrets mount, this is part of the container's bind mount boundary.
+  #
+  # Mount the checkout itself, not ~/.config/opencode/plugins: that directory
+  # holds absolute symlinks into the checkout (created by its link.sh), and a
+  # bind mount copies the links verbatim. Their targets do not exist inside
+  # the guest, so OpenCode stat()s a dangling link and logs "failed to load
+  # plugin" with ENOENT for every entry. Mounting the real source makes
+  # /run/opencode-plugins/<name> a directory the guest can read, and relative
+  # imports such as ./rpc resolve within the plugin.
   containers.crow-ai.bindMounts."/run/opencode-plugins" = {
-    hostPath = "/home/cody/.config/opencode/plugins";
+    hostPath = "/home/cody/p/opencode-plugins";
     isReadOnly = true;
   };
 

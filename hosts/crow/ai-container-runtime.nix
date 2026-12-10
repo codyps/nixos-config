@@ -170,6 +170,21 @@ in
     serviceConfig.ExecReload = lib.mkForce [ ];
     unitConfig.RequiresMountsFor = [ privateNix ];
     preStart = lib.mkAfter ''
+      # A machine registration made outside this unit (for example a manual
+      # machined CreateMachineWithNetwork) moves the guest payload into
+      # machine.slice/machine-crow-ai.scope, out of this service's cgroup, so a
+      # restart's SIGKILL never reaches it. A surviving guest keeps its L2
+      # ipvlan devices on wlp6s0/enp3s0 and their DHCP leases, and ipvlan
+      # refuses to assign one address to two slaves of a parent interface
+      # ("Address already assigned to an ipvlan device"), which leaves the
+      # replacement guest with no IPv4 address or default route. Stop such a
+      # leftover before nspawn registers this start's machine.
+      ${pkgs.systemd}/bin/systemctl stop machine-crow-ai.scope 2>/dev/null || true
+      # A start killed mid-teardown can leave nspawn's runtime tree, including
+      # its read-only unix-export mount, behind; nspawn then refuses to start
+      # ("Mount point ... exists already"). Drop any stale mount and tree.
+      ${pkgs.util-linux}/bin/umount -R /run/systemd/nspawn/crow-ai/unix-export 2>/dev/null || true
+      ${pkgs.coreutils}/bin/rm -rf /run/systemd/nspawn/crow-ai
       ${pkgs.coreutils}/bin/install -d -m 0755 ${privateNix}
       # Prepare the empty sysfs seed (see the sysfsSeed comment above).
       # nsenter rather than ip netns exec: the mount must land in this mount

@@ -391,6 +391,18 @@ identifier to distinguish its leases from the host. Ethernet routes have metric
 100 and Wi-Fi routes have metric 600.
 DNS and the default route come from the LAN.
 
+ipvlan allows a parent to have only one slave per address, so a guest that
+outlives `container@crow-ai` blocks the replacement from claiming the same LAN
+DHCP leases: networkd logs `Failed to set DHCPv4 address …: Address already
+assigned to an ipvlan device`, and the new guest has no IPv4 address or default
+route even though IPv6 RA still works. Registrations made outside the unit
+(a manual `org.freedesktop.machine1.CreateMachineWithNetwork`) put the payload
+in `machine.slice/machine-crow-ai.scope`, outside the service cgroup, so a
+restart's SIGKILL misses it. The unit therefore stops `machine-crow-ai.scope`
+and clears nspawn's `/run/systemd/nspawn/crow-ai` runtime tree before each
+start. Confirm recovery with `networkctl status iv-enp3s0` and `ip route` inside
+the guest.
+
 The container is named `crow-ai`, not `ai`, because systemd-machined publishes
 every registered machine name as an authoritative DNS domain. A machine named
 `ai` makes lookups under the real `.ai` TLD, including `z.ai` and `api.z.ai`,

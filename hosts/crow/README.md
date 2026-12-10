@@ -657,19 +657,57 @@ The private store initially contains the guest system closure; packages
 installed through old user Nix profiles may need reinstalling. Old host-side
 profiles and GC roots are left intact, but are not mounted into the guest.
 The first start needs space for the closure and may take longer; its startup
-timeout is 30 minutes. Future host rebuilds require restarting the container
-to seed and boot the new system; automatic in-place reload is disabled.
+timeout is 30 minutes.
 
-After rebuilding, restart `container@crow-ai` (interrupting guest sessions).
-The restart replays USB device events into the mirror, so the guest's raw
-`/dev/bus/usb` view and libusb access start complete without reconnecting
-devices; later hotplug propagates normally. In the guest,
-check the expected normal device path, such as `ls -l /dev/sdb1`, and its
-read/write permissions. `systemctl status crow-ai-usb-dev-layout` diagnoses
-the normal-path sync service. Device names can change after reconnecting. Later hotplug
-does not require a rebuild. If a newly loaded driver registers a new device
-major, restart the container after connecting it so systemd refreshes its
-device allowlist. USB disk drivers are preloaded to avoid this for storage.
+Host switches update a running guest in place. `container@crow-ai` reloads
+instead of restarting: a throwaway root directory runs the private-store
+seeding with the same user namespace and id-mapped mounts as boot, the guest's
+own Nix daemon registers the new closure and advances the guest system profile
+(paused briefly for the local-mode updates, so concurrent guest builds can
+fail transiently), and the guest's `switch-to-configuration switch` activates
+the new system through the machine transport. Guest services restart as their
+configuration changes; the container, its sessions, and its boundary stay up.
+A failed reload leaves the container running the previous guest
+configuration and fails the host switch visibly; retry the switch or restart
+the container explicitly.
+
+Changes to the container boundary (bind mounts, network wiring such as the
+ipvlans, the UID map, or nspawn settings) cannot be applied in place, because
+the running nspawn's argument list is fixed. The reload compares the live
+boundary against the new configuration and refuses with `the container
+boundary changed` instead of half-applying; restart explicitly for those:
+
+```sh
+ssh cody@crow 'sudo systemctl restart container@crow-ai'
+```
+
+The unit's stop timeout is 5 minutes: guest sessions (the Codex supervisor
+drains active turns) routinely need longer than the 90-second default, and a
+killed nspawn leaves a stale `systemd-machined` record that breaks the machine
+transport the reload uses until the next clean start. If the transport does
+break, clear the record and restart cleanly:
+
+```sh
+ssh cody@crow 'sudo rm -f /run/systemd/machines/crow-ai && \
+  sudo systemctl restart systemd-machined && \
+  sudo systemctl restart container@crow-ai'
+```
+
+Each reload seeds the new closure into the private store and advances the
+guest `system` profile; the private store grows until the guest collects
+garbage, exactly as across restarts. Run `nix-collect-garbage` in the guest
+occasionally, or prune old guest profile generations there.
+
+After a boundary change, the restart replays USB device events into the
+mirror, so the guest's raw `/dev/bus/usb` view and libusb access start
+complete without reconnecting devices; later hotplug propagates normally. In
+the guest, check the expected normal device path, such as `ls -l /dev/sdb1`,
+and its read/write permissions. `systemctl status crow-ai-usb-dev-layout`
+diagnoses the normal-path sync service. Device names can change after
+reconnecting. Later hotplug does not require a rebuild. If a newly loaded
+driver registers a new device major, restart the container after connecting
+it so systemd refreshes its device allowlist. USB disk drivers are preloaded
+to avoid this for storage.
 
 After the remapping transition, verify inside the guest:
 
@@ -699,8 +737,12 @@ Run `python3 scripts/test-crow-usb-mounts.py` for policy tests and an actual
 mount/unmount test using tmpfs in disposable user/mount namespaces, without
 physical disks. The kernel test skips if unprivileged namespaces are unavailable.
 Runtime regression tests can be run after building with
-`python3 scripts/test-crow-container-runtime.py /nix/store/...-crow-ai-start`,
-using the `ExecStart` path from `nix eval --raw .#nixosConfigurations.crow.config.systemd.services.container@crow-ai.serviceConfig.ExecStart`.
+`python3 scripts/test-crow-container-runtime.py /nix/store/...-crow-ai-start /nix/store/...-crow-ai-reload`,
+using the `ExecStart` path from `nix eval --raw .#nixosConfigurations.crow.config.systemd.services.container@crow-ai.serviceConfig.ExecStart`
+and the reload path from
+`nix eval --raw .#nixosConfigurations.crow.config.systemd.services."container@crow-ai".serviceConfig.ExecReload --apply builtins.head`;
+the second argument is optional and enables the in-place reload tests
+(boundary refusal, seeding, registration, and activation).
 The same pattern applies to
 `python3 scripts/test-crow-unmask-proc.py /nix/store/...-crow-ai-unmask-proc`
 with the `ExecStart` from

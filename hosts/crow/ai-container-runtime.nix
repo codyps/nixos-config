@@ -103,6 +103,75 @@ let
       "${flag}=${source}:${mount.mountPoint}${mapping}"
     )
     cfg.bindMounts;
+  # Tokens that fix the container boundary in the running nspawn's argv.
+  # The reload compares these against /proc/<MainPID>/cmdline and refuses
+  # when they drifted, because no in-place guest activation can change the
+  # binds, network wiring, or UID map of a running nspawn. The closure bind
+  # and the init argument change with every generation and are excluded from
+  # the comparison on both sides.
+  boundaryTokens = [
+    "--network-veth"
+    "--bind=${privateNix}:/nix:idmap"
+    "--bind-ro=${sysfsSeed}:${sysfsSeedGuestPath}"
+  ] ++ userNamespaceFlags ++ bindFlags ++ cfg.extraFlags;
+  boundaryFilter = ''
+    ${pkgs.gnugrep}/bin/grep -E '^--(bind|network|private-users)' \
+      | ${pkgs.gnugrep}/bin/grep -v -- '/run/crow-nix-closure' \
+      | ${pkgs.coreutils}/bin/sort
+  '';
+  # In-place update for a running container: seed the new closure into the
+  # private store, register it with the guest's own Nix daemon, and activate
+  # the new guest system inside the running container. Guest services restart
+  # as their configuration changes; the container and its boundary stay up.
+  reload = pkgs.writeShellScript "crow-ai-reload" ''
+    set -euo pipefail
+    pid=$(${pkgs.systemd}/bin/systemctl show container@crow-ai -p MainPID --value)
+    if [ -z "$pid" ] || [ "$pid" = 0 ] || [ ! -r "/proc/$pid/cmdline" ]; then
+      echo "crow-ai-reload: the container is not running; nothing to reload." >&2
+      exit 1
+    fi
+    expected=$(printf '%s\n' ${lib.escapeShellArgs boundaryTokens} | ${boundaryFilter})
+    live=$(${pkgs.coreutils}/bin/tr '\0' '\n' < "/proc/$pid/cmdline" | ${boundaryFilter})
+    if [ "$expected" != "$live" ]; then
+      echo "crow-ai-reload: the container boundary changed; a reload cannot apply it." >&2
+      ${pkgs.diffutils}/bin/diff <(printf '%s\n' "$expected") <(printf '%s\n' "$live") >&2 || true
+      echo "Restart the container instead: systemctl restart container@crow-ai" >&2
+      exit 1
+    fi
+    # Seed missing store paths through a throwaway root. The real root is
+    # locked by the running nspawn, but the seed only needs the user
+    # namespace, the read-only host store, and an id-mapped view of the
+    # private store: the same environment it runs in before boot.
+    throwaway=$(${pkgs.coreutils}/bin/mktemp -d /var/lib/nixos-containers/.crow-ai-seed.XXXXXXXXXX)
+    trap '${pkgs.coreutils}/bin/rm -rf -- "$throwaway"' EXIT
+    ${pkgs.coreutils}/bin/mkdir -p "$throwaway/etc" "$throwaway/usr"
+    : > "$throwaway/etc/os-release"
+    ${pkgs.systemd}/bin/systemd-nspawn \
+      --quiet --keep-unit --register=no --settings=no --private-network \
+      --directory="$throwaway" ${lib.escapeShellArgs userNamespaceFlags} \
+      --bind-ro=/nix/store:/nix/store:idmap \
+      --bind-ro=${closure}:/run/crow-nix-closure:idmap \
+      --bind=${privateNix}:/run/crow-private-nix:idmap \
+      ${seed} /run/crow-private-nix /run/crow-nix-closure/store-paths
+    # Register the closure with the guest's own daemon (it owns the store
+    # database), advance the guest system profile, and swap the runtime GC
+    # root, exactly as crow-ai-init does at boot. The daemon is stopped for
+    # the local-mode updates and restarted afterwards; concurrent guest
+    # builds fail briefly while it is down.
+    ${pkgs.systemd}/bin/systemd-run -M crow-ai --pipe --wait --collect --quiet \
+      /run/current-system/sw/bin/sh -c '
+        set -eu
+        b=/run/current-system/sw/bin
+        $b/systemctl stop nix-daemon.service
+        NIX_REMOTE=local $b/nix-store --option build-users-group "" --load-db
+        NIX_REMOTE=local $b/nix-env --option build-users-group "" --profile /nix/var/nix/profiles/system --set ${cfg.path}
+        $b/ln -sfn ${guestEntry} /nix/var/nix/gcroots/crow-runtime
+        $b/systemctl start nix-daemon.service
+      ' < ${closure}/registration
+    # Activate the new guest system in place.
+    ${pkgs.systemd}/bin/systemd-run -M crow-ai --pipe --wait --collect --quiet \
+      ${cfg.path}/bin/switch-to-configuration switch
+  '';
   run = pkgs.writeShellScript "crow-ai-start" ''
     set -euo pipefail
     # Only initialise a fresh root; never traverse an existing guest tree as
@@ -166,8 +235,21 @@ in
   systemd.services."container@crow-ai" = {
     # Replace the upstream launcher, which unconditionally mounts host Nix.
     serviceConfig.ExecStart = lib.mkForce "${run}";
-    reloadIfChanged = lib.mkForce false;
-    serviceConfig.ExecReload = lib.mkForce [ ];
+    # A host switch updates a running guest in place: ExecReload seeds the
+    # new closure into the private store, registers it with the guest's
+    # Nix daemon, and runs the guest's switch-to-configuration without
+    # restarting the container. Boundary changes (binds, network wiring,
+    # UID map) cannot be applied in place; the reload refuses them and
+    # asks for an explicit restart. A failed reload leaves the container
+    # running the previous guest configuration.
+    reloadIfChanged = lib.mkForce true;
+    serviceConfig.ExecReload = lib.mkForce [ "${reload}" ];
+    # Guest sessions can need minutes to stop: the Codex supervisor drains
+    # active turns by design. The default 90-second timeout kills them
+    # mid-turn and kills nspawn before it unregisters the machine, which
+    # leaves a stale machined record that breaks the machine transport the
+    # reload depends on until the next clean start. Wait for a clean stop.
+    serviceConfig.TimeoutStopSec = "5min";
     unitConfig.RequiresMountsFor = [ privateNix ];
     preStart = lib.mkAfter ''
       # A machine registration made outside this unit (for example a manual

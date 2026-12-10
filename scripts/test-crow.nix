@@ -111,8 +111,21 @@ assert guest.systemd.services.crow-ai-unmask-proc.before == [ "nix-daemon.servic
 assert builtins.elem "multi-user.target" guest.systemd.services.crow-ai-unmask-proc.wantedBy;
 assert lib.hasInfix "crow-ai-unmask-proc" guest.systemd.services.crow-ai-unmask-proc.serviceConfig.ExecStart;
 assert builtins.elem "sockets.target" guest.systemd.sockets.nix-daemon.wantedBy;
-assert !c.systemd.services."container@crow-ai".reloadIfChanged;
-assert c.systemd.services."container@crow-ai".serviceConfig.ExecReload == [ ];
+# A host switch updates a running guest in place: the reload seeds the new
+# closure into the private store, registers it with the guest's Nix daemon,
+# and activates the guest system without restarting the container. Boundary
+# changes (binds, network wiring, UID map) still require an explicit restart,
+# and the reload refuses them instead of half-applying.
+assert c.systemd.services."container@crow-ai".reloadIfChanged;
+assert lib.hasInfix "crow-ai-reload"
+  (builtins.elemAt c.systemd.services."container@crow-ai".serviceConfig.ExecReload 0);
+assert lib.hasInfix "switch-to-configuration switch"
+  (builtins.readFile (builtins.elemAt c.systemd.services."container@crow-ai".serviceConfig.ExecReload 0));
+assert lib.hasInfix "nix-daemon.service"
+  (builtins.readFile (builtins.elemAt c.systemd.services."container@crow-ai".serviceConfig.ExecReload 0));
+assert lib.hasInfix "--bind=/var/lib/crow-ai/nix:/run/crow-private-nix:idmap"
+  (builtins.readFile (builtins.elemAt c.systemd.services."container@crow-ai".serviceConfig.ExecReload 0));
+assert c.systemd.services."container@crow-ai".serviceConfig.TimeoutStopSec == "5min";
 # The launcher binds the empty sysfs seed into the guest so nested user
 # namespaces (rootless Docker/runc) can mount their own sysfs instances.
 assert lib.hasInfix "--bind-ro=/run/crow-ai-sysfs-seed:/run/host/sysfs-seed"

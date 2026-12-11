@@ -1,6 +1,6 @@
 {
   "aarch64-darwin": "sha256-a+gzXs9cu3RmEAfBc3yNmw0o4zQFpMLbDrcDbEtYU/A=",
   "linux": "sha256-hj3+pk6TWK0hBbxBqXTHH9NxnhlZzo9zvrhx48pI3bU=",
-  "version": "2.5.0",
-  "x86_64-darwin": "sha256-qfuhXIy5efCdtZa05K2KHHmJ9ZoHHwXBlGI466eAYTA="
+  "version": "2.5.1",
+  "x86_64-darwin": "sha256-zrdJvAKKdrKLEcYy7qEGbzIwnLMb8SUUCAB7D+i2Eq8="
 }

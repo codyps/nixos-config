@@ -5,13 +5,13 @@
 
 buildGoModule rec {
   pname = "s2";
-  version = "1.20.5";
+  version = "1.21.0";
 
   src = fetchFromGitHub {
     owner = "klauspost";
     repo = "compress";
     rev = "v${version}";
-    sha256 = "sha256-5b1Y7BVduGx4VwU1PQab20Kusu/raUFE5DgBaQOjDR4=";
+    sha256 = "sha256-TYTFuAKzDj/yz4jKOAhjuJBXz36BxHn5BTvlCIKUSus=";
   };
 
   vendorHash = null;

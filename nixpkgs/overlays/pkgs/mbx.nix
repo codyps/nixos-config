@@ -2,16 +2,16 @@
 
 rustPlatform.buildRustPackage rec {
   pname = "mbx";
-  version = "2.1.0";
+  version = "2.2.0";
 
   src = fetchFromGitHub {
     owner = "jdx";
     repo = "mr-boxington";
     tag = "v${version}";
-    hash = "sha256-zqKVaHTTvSE1bv5qI/mNjg4zVk54ua/zLtbRp10UxMI=";
+    hash = "sha256-oMQytkOPmEoKz/ut8Gfoczcw69LCkuUAlEiNUsljQQA=";
   };
 
-  cargoHash = "sha256-z7iEUS6dbEftMuQypE5ES3VJlrdUlr3KQYifgDoCaXo=";
+  cargoHash = "sha256-ynwijikBqjR6zYx3guK9TPJm6Uye9B6y/biAntqPdPA=";
   postPatch = lib.optionalString stdenv.hostPlatform.isLinux ''
     substituteInPlace crates/mbx/src/target_lease_tests.rs \
       --replace-fail '"/bin/sleep", "/usr/bin/sleep"' '"${lib.getExe' coreutils "sleep"}"'

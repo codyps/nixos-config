@@ -91,7 +91,7 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "opencode";
-  version = "2.6.0";
+  version = "2.6.3";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -100,7 +100,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "anomalyco";
     repo = "opencode";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-wxjjyCdrGFLpnRN6YsCc4gOd76djvVH+LwiK9NedT5M=";
+    hash = "sha256-YgV1j2zzdBMI3id1HE93jSPp1900LV1Yur/bhXZC2hE=";
   };
 
   postPatch =

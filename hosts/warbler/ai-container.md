@@ -209,6 +209,14 @@ updater. This prevents updater failures from terminating healthy sessions.
 The server uses the dedicated `~/.codex/packages/app-server-daemon/current`
 package when installed, falling back to the standalone CLI for initial setup.
 
+The guest `codex` wrapper sends default `app-server --listen unix://` launches
+and daemon start/bootstrap requests to `systemctl --user start codex-ai.service`.
+These requests return systemctl's exit status and use the service configuration.
+Use `codex app-server proxy` for a client connection. Running the package binary
+directly bypasses the wrapper. If another process owns the socket, systemd
+backs off from two seconds to five minutes between retries. Check
+`journalctl --user -u codex-ai` before intervening. Never remove a live socket.
+
 `codex-ai-remote-control.timer` re-enables remote control through the running
 server's private socket every minute. In Codex 0.163.0 the startup
 `--remote-control` flag is ephemeral, and authentication-session invalidation

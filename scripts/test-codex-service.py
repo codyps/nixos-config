@@ -14,6 +14,35 @@ UPDATE = Path(os.environ.get("CODEX_UPDATE_SCRIPT", SCRIPT.with_name("codex-upda
 
 
 class SupervisorTest(unittest.TestCase):
+    def test_cli_routes_default_server_launches_to_systemd(self):
+        cli = os.environ.get("CODEX_CLI_SCRIPT", SCRIPT.with_name("codex-cli.sh"))
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            binary = home / "packages/standalone/current/bin/codex"
+            binary.parent.mkdir(parents=True)
+            binary.write_text('#!/bin/sh\necho "$*"\n')
+            binary.chmod(0o755)
+            env = dict(os.environ, CODEX_HOME=directory, systemctl=shutil.which("echo"))
+
+            def run(*args):
+                return subprocess.check_output(["bash", cli, *args], env=env, text=True).strip()
+
+            for args in [
+                ["-c", "features.code_mode_host=true", "app-server", "--listen", "unix://"],
+                ["app-server", "--listen=unix://"],
+                ["app-server", "daemon", "start"],
+                ["app-server", "daemon", "bootstrap", "--remote-control"],
+            ]:
+                self.assertEqual(run(*args), "--user start codex-ai.service")
+            for args in [
+                ["app-server", "proxy"],
+                ["app-server", "daemon", "version"],
+                ["app-server", "--listen", "unix:///tmp/custom.sock"],
+                ["exec", "app-server", "--listen", "unix://"],
+                ["login", "--device-auth"],
+            ]:
+                self.assertEqual(run(*args), " ".join(args))
+
     def test_lifecycle_failures_do_not_terminate_supervisor(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)

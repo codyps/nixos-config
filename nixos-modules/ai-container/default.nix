@@ -36,17 +36,10 @@ let
     CODEX_HOME = "${home}/.codex";
     HERMES_HOME = "${home}/.hermes";
   };
-  codex = pkgs.writeShellScriptBin "codex" ''
+  codex = pkgs.writeShellScriptBin "codex" (''
     export CODEX_HOME=${home}/.codex
-    current="$CODEX_HOME/packages/standalone/current"
-    if [ -x "$current/bin/codex" ]; then
-      exec "$current/bin/codex" "$@"
-    elif [ -x "$current/codex" ]; then
-      exec "$current/codex" "$@"
-    fi
-    echo 'Codex is installing; check journalctl --user -u codex-ai.' >&2
-    exit 1
-  '';
+    systemctl=${pkgs.systemd}/bin/systemctl
+  '' + builtins.readFile ./codex-cli.sh);
   supervisor = pkgs.writeShellScript "ai-container-codex" (''
     export PATH=${lib.escapeShellArg toolPath}
     mkdir -p ${home}/workspaces
@@ -271,10 +264,18 @@ in
       ExecStart = "${supervisor} foreground";
       # SIGHUP is Codex's graceful-only drain: repeated requests never force
       # termination. New turns are rejected while existing turns finish.
-      ExecReload = "${pkgs.coreutils}/bin/kill -HUP $MAINPID";
+      # Successful starts do not reset systemd's restart counter. Give each
+      # intentional drain the short initial delay, even after prior updates.
+      ExecReload = [
+        "${pkgs.systemd}/bin/systemctl --user reset-failed %n"
+        "${pkgs.coreutils}/bin/kill -HUP $MAINPID"
+      ];
       WorkingDirectory = home;
       Restart = "always";
+      # Keep the first retry fast for upgrades, then back off on repeated failures.
       RestartSec = 2;
+      RestartSteps = 6;
+      RestartMaxDelaySec = "5min";
       KillMode = "mixed";
       KillSignal = "SIGHUP";
       TimeoutStopSec = "infinity";

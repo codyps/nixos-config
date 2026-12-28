@@ -56,18 +56,6 @@
              // Do not return yet, we still need to check the existence of the pcrlock measurements.
          } else {
              return Ok(false);
---- a/shared/src/pe.rs
-+++ b/shared/src/pe.rs
-@@ -142,6 +142,9 @@
-         .for_each(|a| args.push(a.into()));
-
-     let status = Command::new("objcopy")
-+        // The timestamp is measured by firmware. Identical input must produce
-+        // identical PE bytes, including across ESPs and repeated installation.
-+        .env("SOURCE_DATE_EPOCH", "1")
-         .args(&args)
-         .status()
-         .context("Failed to run objcopy. Most likely, the binary is not on PATH.")?;
 --- a/systemd/tests/integration/install.rs
 +++ b/systemd/tests/integration/install.rs
 @@ -121,3 +121,74 @@

@@ -153,8 +153,8 @@ it does not cache plaintext or trust only file timestamps. Changed inputs rebuil
 the image. Older appenders without the comparison interface rebuild during
 migration; their behavior improves after those generations are replaced.
 
-Lanzaboote's PE assembly fixes `SOURCE_DATE_EPOCH=1` for `objcopy`, so repeated
-assembly of identical inputs produces the same measured timestamp. SSH, Wi-Fi and
+Lanzaboote adds PE sections directly in Rust, preserving the stub's timestamp
+across repeated assembly of identical inputs. SSH, Wi-Fi and
 Tailscale recovery credentials remain separate sealed EFI companion files; changing
 these credentials alone does not require reassembling the initrd.
 

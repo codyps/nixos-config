@@ -16,6 +16,11 @@ rustPlatform.buildRustPackage rec {
     substituteInPlace crates/mbx/src/target_lease_tests.rs \
       --replace-fail '"/bin/sleep", "/usr/bin/sleep"' '"${lib.getExe' coreutils "sleep"}"'
   '';
+  # The driver dry-run test needs a stable linker environment. mbx rejects
+  # purity filtering because it depends on the build directory. Only adjust
+  # the test executable's environment, leaving Cargo and rustc unchanged.
+  env."CARGO_TARGET_${stdenv.hostPlatform.rust.cargoEnvVarTarget}_RUNNER" =
+    "${lib.getExe' coreutils "env"} -u NIX_ENFORCE_PURITY";
   nativeBuildInputs = [ pkg-config ];
   # nixpkgs' cargo setup hook now forces system libraries: zstd-sys probes
   # pkg-config instead of falling back, openssl-sys refuses to vendor, and

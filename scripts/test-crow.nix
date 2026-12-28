@@ -16,7 +16,25 @@ let
   }).config;
   failures = config: map (a: a.message) (builtins.filter (a: !a.assertion) config.assertions);
   guest = c.containers.crow-ai.config;
+  tailscaleWriters = [
+    "opencode-tailscale-serve"
+    "opencode-tailscale-https"
+    "opencode-container-tailscale-https"
+    "deepseek-harness-tailscale"
+    "hindsight-tailnet"
+  ];
 in
+# A partial switch may restart any subset of Serve/Funnel writers.
+assert lib.all (name:
+  let unit = c.systemd.services.${name}; in
+  lib.hasSuffix "/bin/tailscale wait --timeout=30s" unit.serviceConfig.ExecStartPre
+  && lib.all (other:
+    name == other
+    || builtins.elem "${other}.service" unit.after
+    || builtins.elem "${name}.service" c.systemd.services.${other}.after
+  ) tailscaleWriters
+) tailscaleWriters;
+assert c.boot.lanzaboote.configurationLimit == 3;
 assert failures c == [ ];
 assert failures recovery == [ ];
 assert c.disko.devices.disk.system.content.partitions.crypt.content.content.type == "lvm_pv";

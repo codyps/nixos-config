@@ -2,6 +2,13 @@
 let
   inherit (import ../../nixos/ssh-auth.nix) authorizedKeys;
   volumeIdentity = import ./volume-identity.nix { inherit hardwareIdentities; };
+  tailscaleWriters = [
+    "opencode-tailscale-serve"
+    "opencode-tailscale-https"
+    "opencode-container-tailscale-https"
+    "deepseek-harness-tailscale"
+    "hindsight-tailnet"
+  ];
 in
 {
   imports = [
@@ -117,6 +124,9 @@ in
   };
   boot.loader.efi.canTouchEfiVariables = true;
   boot.lanzaboote = {
+    # PCR 4 has two bootloader variants. Reserve one of four UKI slots
+    # for the booted measurement so the policy fits eight alternatives.
+    configurationLimit = 3;
     pkiBundle = "/persist/var/lib/sbctl";
     measuredBoot = {
       pcrlockDirectory = "/persist/var/lib/pcrlock.d";
@@ -149,6 +159,16 @@ in
     useRoutingFeatures = "server";
     extraSetFlags = [ "--advertise-exit-node" ];
   };
+  # Serve and Funnel update the same versioned configuration. Order every
+  # pair so partial switches also serialize writes, in reverse on shutdown.
+  # tailscaled.service can be active while its backend is still in NoState.
+  systemd.services = lib.listToAttrs (lib.imap0
+    (index: name: lib.nameValuePair name {
+      after = map (unit: "${unit}.service") (lib.take index tailscaleWriters);
+      serviceConfig.ExecStartPre = "${pkgs.tailscale}/bin/tailscale wait --timeout=30s";
+    })
+    tailscaleWriters);
+
   environment.systemPackages = with pkgs; [ sbctl cryptsetup lvm2 tpm2-tools neovim htop tmux ghostty.terminfo ];
   programs.nix-ld.enable = true;
   system.autoUpgrade.enable = lib.mkForce false;

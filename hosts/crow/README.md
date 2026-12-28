@@ -5,6 +5,10 @@ Build and rebuild directly from this repository with `--flake .#crow`.
 before installation or activation. Source changes need no provisioning refresh;
 identifiers remain in local state and are appended before boot-image signing.
 
+Lanzaboote installs three generations on the ESP. With two bootloader
+measurements and a separate measurement for the running image, this keeps
+PCR 4 within eight alternatives. Nix profile history is retained separately.
+
 Crow is an x86_64 AMD machine with 64 GB RAM, UEFI, and TPM 2.0.
 Wi-Fi is `wlp6s0` (`mt7921e`). The installation disk is a WD_BLACK SN850X
 4000GB; its exact device selector is configured in `disko.nix`.

@@ -154,7 +154,8 @@ stdenv.mkDerivation (finalAttrs: {
     cd ./packages/cli
     # rg comes from nixpkgs on the wrapper's PATH; bundling it would
     # download a release from GitHub.
-    bun --bun ./script/build.ts --single --skip-install --skip-ripgrep
+    # The CLI package has no separately built Rune desktop web bundle.
+    bun --bun ./script/build.ts --single --skip-install --skip-ripgrep --skip-web-ui
     bun --bun ./script/schema.ts cli.json
     bun --bun ../schema/script/config-schema.ts config.json
 

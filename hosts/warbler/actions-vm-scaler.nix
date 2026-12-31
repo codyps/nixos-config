@@ -32,7 +32,7 @@
     enable = true;
     capacity = 1;
     privateKeyFile = config.sops.secrets.garm-app-key.path;
-    imageConfigFile = "/var/lib/actions-vm-images/sequoia-clt-fda-v3/vm.json";
+    imageConfigFile = "/var/lib/actions-vm-images/sequoia-clt-fda-v4/vm.json";
     settings = {
       scale_set = "warbler-macos-intel";
       # Discover repositories granted to the existing App installation.

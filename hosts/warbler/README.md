@@ -60,7 +60,9 @@ encrypted App key remains in use by the scaler.
 
 For macOS image preparation, see the [QEMU image builder](../../scripts/actions-vm-image/README.md).
 Warbler enables `sys actions-vm-image` and uses
-`/var/lib/actions-vm-images/sequoia-clt-fda-v3` for CLI macOS jobs.
+`/var/lib/actions-vm-images/sequoia-clt-fda-v4` for CLI macOS jobs.
+This image retains Sequoia and the Command Line Tools from v3 and updates
+the unregistered x86_64 Actions runner to 2.339.1.
 The [Windows image tool](../../scripts/actions-windows-image/README.md) prepares
 Windows 11 Pro from the local installation ISO. The v2 image adds WinGet,
 Chocolatey, common CLI tools, CMake/Ninja/LLVM, Node, Python/uv, Rust, and .NET

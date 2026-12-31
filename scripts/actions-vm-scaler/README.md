@@ -64,8 +64,8 @@ instance**; separate OS instances have independent capacity limits. Set
 image settings through `imageConfigFile`.
 
 Warbler's default controller serves `warbler-macos-intel`, `warbler-windows`,
-and `warbler-linux-vm` with one, one, and three slots respectively. Windows state is on the encrypted
-SATA SSD. GARM serves `warbler-linux` independently.
+and `warbler-linux-vm` with one, one, and three slots respectively. Windows and Linux
+state live on the encrypted SATA SSD.
 
 ## Linux scale sets
 
@@ -152,9 +152,8 @@ services.actions-vm-scaler.instances.linux = {
 
 Make the image files readable by `actions-vm-scaler-linux` and select the
 canary with `runs-on: linux-canary`. You can also supply the VM paths and
-hardware settings via `imageConfigFile`. On Warbler, GARM serves the existing
-`warbler-linux` scale sets, and its private cache endpoint is specific to its
-Incus network.
+hardware settings via `imageConfigFile`. Warbler uses `warbler-linux-vm` for
+Linux workflows.
 
 ## macOS image contract
 
@@ -248,7 +247,7 @@ read/write permission and access granted to the desired repositories. Select
 "All repositories" on that installation to include future personal repositories,
 or grant selected repositories individually. The scaler reads the installation's
 paginated repository list; no manually maintained repository list is needed.
-Choose a new scale-set name, separate from GARM's names. The name is created
+Choose a unique scale-set name. The name is created
 independently in each repository, so every workflow uses the same `runs-on` label.
 Only one listener may own a particular repository's scale set at a time.
 

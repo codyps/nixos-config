@@ -81,7 +81,6 @@ pkgs.testers.runNixOSTest {
       disabledModules = [
         ./hardware-configuration.nix
         ./zpl-proxy-api.nix
-        ./garm.nix
         ./ai-harnesses.nix
         ./ai-container.nix
         ./hindsight.nix

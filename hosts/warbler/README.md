@@ -35,9 +35,6 @@ SOPS configuration, API access on port 3000, and service operations.
 
 ## GitHub Actions runners
 
-See [GARM runners](garm.md) for disposable Incus VMs, GitHub App setup,
-scale-to-zero configuration, isolation, and `sudo sys garm` administration.
-
 One `actions-vm-scaler.service` discovers repositories granted to the existing
 GitHub App and serves three QEMU scale sets. Each scale set has an isolated
 network. Linux has three VM slots shared
@@ -49,9 +46,17 @@ across repositories. Windows and macOS each have one.
 | `warbler-windows` | Windows 11 Pro | `10.80.0.0/24` |
 | `warbler-linux-vm` | NixOS x86_64 with Docker | `10.81.0.0/24` |
 
-GARM continues serving `runs-on: warbler-linux` through Incus. Inspect
-`systemctl status actions-vm-scaler` and `journalctl -u actions-vm-scaler`
-for all three QEMU scale sets.
+Grant the existing GitHub App access to a repository for automatic discovery.
+Use `warbler-linux-vm` for Linux. Older branches using `warbler-linux` need
+the workflow change before they can run. For Ubuntu jobs see the
+[three-slot canary](../../.github/workflows/linux-builder-canary.yml).
+Docker runs inside each guest. Mount the guest's Nix store read-only for
+JavaScript actions and set the run shell to Bash when needed.
+
+Inspect `systemctl status 'actions-vm-scaler*.service'` and
+`journalctl -u 'actions-vm-scaler*.service'`. The retired Incus runner pool,
+cache endpoints and repository sync are no longer provisioned. The existing
+encrypted App key remains in use by the scaler.
 
 For macOS image preparation, see the [QEMU image builder](../../scripts/actions-vm-image/README.md).
 Warbler enables `sys actions-vm-image` and uses

@@ -2,6 +2,12 @@
 {
   imports = [ ../../nixos-modules/actions-vm-scaler.nix ./actions-vm-storage.nix ];
 
+  # Keep the existing App identity and SOPS path for all three platforms.
+  sops.secrets.garm-app-key = {
+    sopsFile = ./garm-app-key.enc.json;
+    format = "binary";
+  };
+
   # Each scale set maintains a listener per repository granted to the App.
   systemd.services.actions-vm-scaler.serviceConfig.LimitNOFILE = "65536:524288";
 

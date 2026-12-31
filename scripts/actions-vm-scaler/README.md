@@ -64,7 +64,7 @@ instance**; separate OS instances have independent capacity limits. Set
 image settings through `imageConfigFile`.
 
 Warbler's default controller serves `warbler-macos-intel`, `warbler-windows`,
-and `warbler-linux-vm` with one VM slot each. Windows state is on the encrypted
+and `warbler-linux-vm` with one, one, and three slots respectively. Windows state is on the encrypted
 SATA SSD. GARM serves `warbler-linux` independently.
 
 ## Linux scale sets

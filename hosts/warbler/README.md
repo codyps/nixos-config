@@ -39,8 +39,9 @@ See [GARM runners](garm.md) for disposable Incus VMs, GitHub App setup,
 scale-to-zero configuration, isolation, and `sudo sys garm` administration.
 
 One `actions-vm-scaler.service` discovers repositories granted to the existing
-GitHub App and serves three QEMU scale sets. Each scale set has one VM slot
-shared across its repositories and an isolated network.
+GitHub App and serves three QEMU scale sets. Each scale set has an isolated
+network. Linux has three VM slots shared
+across repositories. Windows and macOS each have one.
 
 | `runs-on` | Guest | Network |
 | --- | --- | --- |

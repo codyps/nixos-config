@@ -26,6 +26,12 @@ in
     fsType = "none";
     options = [ "bind" "nofail" "x-systemd.requires-mounts-for=${sata}" ];
   };
+  # Three writable Linux overlays can exceed the free space on the NVMe.
+  fileSystems."/var/lib/actions-vm-scaler-linux" = {
+    device = "${sata}/linux-state";
+    fsType = "none";
+    options = [ "bind" "nofail" "x-systemd.requires-mounts-for=${sata}" ];
+  };
   fileSystems."/var/lib/actions-vm-scaler-windows" = {
     device = "${sata}/state";
     fsType = "none";

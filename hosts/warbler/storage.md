@@ -20,8 +20,11 @@ without moving data.
 `/var/lib/actions-vm-images` and `/var/lib/actions-vm-scaler-windows`,
 respectively. The shared scaler service manages those existing Windows state
 files alongside macOS state at `/var/lib/actions-vm-scaler` and Linux state
-at `/var/lib/actions-vm-scaler-linux`. The NixOS Linux base image is in the Nix
-store.
+at `/var/lib/actions-vm-scaler-linux`. The latter bind mounts the SATA
+directory `linux-state/` to hold the three writable Linux overlays. Create it
+on the mounted SATA volume with mode 0700 and owner `actions-vm-scaler`
+before first activation. Preserve existing state, including `identity.json`,
+when moving an installation. The immutable Linux base image is in the Nix store.
 
 ### AI container storage
 

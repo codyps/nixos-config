@@ -17,7 +17,7 @@
       };
     };
     scaleSets.linux = {
-      capacity = 1;
+      capacity = 3;
       networkOctet = 81;
       macSlotOffset = 64;
       imageConfigFile = "${self.packages.x86_64-linux.actions-linux-image}/vm.json";

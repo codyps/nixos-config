@@ -51,8 +51,9 @@ in
     description = "Disposable GitHub Actions runner";
     wantedBy = [ "multi-user.target" ];
     wants = [ "network-online.target" ];
-    after = [ "network-online.target" ];
-    path = [ pkgs.coreutils pkgs.util-linux ] ++ config.environment.systemPackages;
+    requires = [ "docker.service" ];
+    after = [ "network-online.target" "docker.service" ];
+    path = [ pkgs.coreutils pkgs.util-linux pkgs.docker ] ++ config.environment.systemPackages;
     unitConfig = {
       ConditionKernelCommandLine = "!actions-vm-image-maintenance";
       SuccessAction = "poweroff";
@@ -88,7 +89,7 @@ in
           Type = "root";
           Format = "ext4";
           Label = rootLabel;
-          SizeMinBytes = "16G";
+          SizeMinBytes = "40G";
         };
       };
     };

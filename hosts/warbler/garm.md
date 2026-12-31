@@ -22,6 +22,42 @@ Incus uses a directory pool on the existing Btrfs filesystem under `/var/lib/inc
 repartition disks. `/var/lib` already persists on Warbler's encrypted `/persist`.
 The host's existing AI container is independent of this project.
 
+## Scale-set recovery
+
+The local `nixpkgs/garm-scaling.patch` protects scale-to-zero workers when
+SQLite is busy. A failed Incus allocation can leave a runner with no VM.
+If the provider finishes cleanup and SQLite rejects the final write,
+the manager retries that write on the next five-second tick. A record
+in teardown stops counting toward capacity after a minute. This grace
+period lets normal deletions release their Incus quota first. The project
+limit remains three VMs.
+
+The listener saves assigned demand before advancing the GitHub cursor.
+The worker reloads the scale set and its instances from SQLite on changes
+and at least once per minute while scaling is enabled and tools are ready.
+This repairs missed and out-of-order notifications without polling GitHub
+for every repository. The controller shares one database-wide job cleanup
+per five-second interval. Pool managers skip unchanged status writes after
+a successful save.
+
+For a job stuck in the queued state, compare the scale set, controller and
+provider views. Find the repository's numeric ID in the first command.
+
+```sh
+sudo sys garm scaleset list
+sudo sys garm scaleset show ID
+sudo sys garm runner list
+sudo incus list --project garm
+sudo journalctl -u garm --since '30 minutes ago' -g 'new job assigned|scale set demand changed|database is locked|saving deletion result|job started'
+```
+
+Look for assigned demand with no matching VM, an old deleting row, or a
+full Incus project. Check for GitHub authorization or rate errors if the
+listener never records the assignment. During a rollout, let active VMs
+finish before restarting the controller. Verify that a single queued job
+can start from zero and that its runner disappears after completion.
+There is no need to edit SQLite, remove a live runner, or keep a spare VM.
+
 ## Administration
 
 After activating the configuration:

@@ -34,14 +34,15 @@ in
       hash = "sha256-Eqa0gnPm/puaxVqODJ+nwphYgt0crN6D/OmRijzmZ/M=";
     };
     vendorHash = null;
-    patches = [ ./garm-auth.patch ];
+    patches = [ ./garm-auth.patch ./garm-scaling.patch ];
     subPackages = [ "cmd/garm" ];
     tags = [ "osusergo" "netgo" "sqlite_omit_load_extension" ];
     ldflags = [ "-s" "-w" "-X github.com/cloudbase/garm/util/appdefaults.Version=0.2.1" ];
     checkPhase = ''
       runHook preCheck
       go test ./params ./util/github/scalesets
-      go test ./workers/entity ./workers/scaleset -run TestWorkerReusesActionsClientAndUpdatesCredentials
+      go test ./runner/pool ./workers/provider ./workers/scaleset
+      go test ./workers/entity -run TestWorkerReusesActionsClientAndUpdatesCredentials
       runHook postCheck
     '';
     meta = {

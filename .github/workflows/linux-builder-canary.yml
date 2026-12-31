@@ -35,6 +35,7 @@ jobs:
           persist-credentials: false
       - name: Check workspace and allow the other two guests to start
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git rev-parse HEAD
           test -w .
           sleep 60

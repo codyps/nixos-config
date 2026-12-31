@@ -2,16 +2,16 @@
 
 buildGoModule rec {
   pname = "dagger";
-  version = "1.0.0";
+  version = "1.0.1";
 
   src = fetchFromGitHub {
     owner = "dagger";
     repo = "dagger";
     rev = "v${version}";
-    hash = "sha256-gMDIPcqarJFxLoCEKaXYPND2FL9lv2ZAhVy2dvGO7qg=";
+    hash = "sha256-M2eylJZ0Gqi1nrVJDk0K7qrRNFEAXFWAwMMkekt+G8k=";
   };
 
-  vendorHash = "sha256-YmLlj3FCGEL8gPH1LHvSbgEfFFAoySqLBBZd72roqUo=";
+  vendorHash = "sha256-vZjC7syT5RHHzg41UFOAIJwcE63zH0SbhemsZh7HBnQ=";
   proxyVendor = true;
 
   subPackages = [

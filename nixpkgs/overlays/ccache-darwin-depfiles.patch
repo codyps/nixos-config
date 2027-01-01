@@ -1,13 +1,41 @@
 --- a/test/run
 +++ b/test/run
-@@ -373,3 +373,9 @@
+@@ -367,1 +367,11 @@
++# Drop the SDK prerequisite and unwrap make continuations for comparison.
++read_test_content() {
++    local file="$1"
++    if [[ $file == *.d ]] && grep -qF "/MacOSX.sdk/SDKSettings.json" "$file"; then
++        sed -zE 's/\\\n +//g; s@ /nix/store/[^ ]+/MacOSX\.sdk/SDKSettings\.json( |$)@\1@' "$file"
++    else
++        cat "$file"
++    fi
++}
++
+ expect_content() {
+@@ -373,3 +383,3 @@
      fi
 -    if [ "$(cat $file)" != "$content" ]; then
-+    local actual
-+    actual=$(cat "$file")
-+    if [[ $file == *.d && $actual == *"/MacOSX.sdk/SDKSettings.json"* ]]; then
-+        # Drop the SDK prerequisite and unwrap make continuations for comparison.
-+        actual=$(sed -zE 's/\\\n +//g; s@ /nix/store/[^ ]+/MacOSX\.sdk/SDKSettings\.json( |$)@\1@' "$file")
-+    fi
-+    if [ "$actual" != "$content" ]; then
++    if [ "$(read_test_content "$file")" != "$content" ]; then
          test_failed_internal "Bad content of $file\nExpected: $content\nActual: $(cat $file)"
+--- a/test/suites/direct.bash
++++ b/test/suites/direct.bash
+@@ -1075,3 +1075,3 @@
+     expect_stat cache_miss 4
+-    content=$(<test.d)
++    content=$(read_test_content test.d)
+     expected_1='$$mq1 $mt1: test.c test3.h'
+@@ -1085,3 +1085,3 @@
+     expect_stat cache_miss 4
+-    content=$(<test.d)
++    content=$(read_test_content test.d)
+     expected_1='$$mq2 $mt2: test.c test3.h'
+@@ -1097,3 +1097,3 @@
+     expect_stat cache_miss 5
+-    content=$(<foo.d)
++    content=$(read_test_content foo.d)
+     expected_1='$$mq1 $mt1: test.c test3.h'
+@@ -1107,3 +1107,3 @@
+     expect_stat cache_miss 5
+-    content=$(<foo.d)
++    content=$(read_test_content foo.d)
+     expected_1='$$mq2 $mt2: test.c test3.h'

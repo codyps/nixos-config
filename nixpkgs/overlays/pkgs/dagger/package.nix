@@ -1,6 +1,6 @@
-{ lib, stdenv, buildGoModule, fetchFromGitHub, installShellFiles, testers, dagger }:
+{ lib, stdenv, buildGo127Module, fetchFromGitHub, installShellFiles, testers, dagger }:
 
-buildGoModule rec {
+buildGo127Module rec {
   pname = "dagger";
   version = "1.0.1";
 

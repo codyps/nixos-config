@@ -1,0 +1,13 @@
+--- a/test/run
++++ b/test/run
+@@ -373,3 +373,9 @@
+     fi
+-    if [ "$(cat $file)" != "$content" ]; then
++    local actual
++    actual=$(cat "$file")
++    if [[ $file == *.d && $actual == *"/MacOSX.sdk/SDKSettings.json"* ]]; then
++        # Drop the SDK prerequisite and unwrap make continuations for comparison.
++        actual=$(sed -zE 's/\\\n +//g; s@ /nix/store/[^ ]+/MacOSX\.sdk/SDKSettings\.json( |$)@\1@' "$file")
++    fi
++    if [ "$actual" != "$content" ]; then
+         test_failed_internal "Bad content of $file\nExpected: $content\nActual: $(cat $file)"

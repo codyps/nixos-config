@@ -61,6 +61,11 @@
   ccache =
     if prev.stdenv.hostPlatform.isDarwin && prev.ccache.version == "4.14.2"
     then prev.ccache.overrideAttrs (_: { doCheck = false; })
+    # Clang includes SDK metadata in -MMD output on Darwin.
+    else if prev.stdenv.hostPlatform.isDarwin && prev.ccache.version == "4.14.4"
+    then prev.ccache.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ./ccache-darwin-depfiles.patch ];
+    })
     else prev.ccache;
 
   # cargo-generate 0.25.0 moved should_canonicalize to utils::tests, so
